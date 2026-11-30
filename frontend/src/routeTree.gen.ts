@@ -15,6 +15,7 @@ import { Route as RecoverPasswordRouteImport } from './routes/recover-password'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as LayoutRouteImport } from './routes/_layout'
 import { Route as LayoutIndexRouteImport } from './routes/_layout/index'
+import { Route as LUserIdRouteImport } from './routes/l.$userId'
 import { Route as LayoutTrackingRouteImport } from './routes/_layout/tracking'
 import { Route as LayoutSharingRouteImport } from './routes/_layout/sharing'
 import { Route as LayoutSettingsRouteImport } from './routes/_layout/settings'
@@ -49,6 +50,11 @@ const LayoutIndexRoute = LayoutIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => LayoutRoute,
+} as any)
+const LUserIdRoute = LUserIdRouteImport.update({
+  id: '/l/$userId',
+  path: '/l/$userId',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const LayoutTrackingRoute = LayoutTrackingRouteImport.update({
   id: '/tracking',
@@ -86,6 +92,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof LayoutSettingsRoute
   '/sharing': typeof LayoutSharingRoute
   '/tracking': typeof LayoutTrackingRoute
+  '/l/$userId': typeof LUserIdRoute
   '/': typeof LayoutIndexRoute
 }
 export interface FileRoutesByTo {
@@ -98,6 +105,7 @@ export interface FileRoutesByTo {
   '/settings': typeof LayoutSettingsRoute
   '/sharing': typeof LayoutSharingRoute
   '/tracking': typeof LayoutTrackingRoute
+  '/l/$userId': typeof LUserIdRoute
   '/': typeof LayoutIndexRoute
 }
 export interface FileRoutesById {
@@ -112,6 +120,7 @@ export interface FileRoutesById {
   '/_layout/settings': typeof LayoutSettingsRoute
   '/_layout/sharing': typeof LayoutSharingRoute
   '/_layout/tracking': typeof LayoutTrackingRoute
+  '/l/$userId': typeof LUserIdRoute
   '/_layout/': typeof LayoutIndexRoute
 }
 export interface FileRouteTypes {
@@ -126,6 +135,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/sharing'
     | '/tracking'
+    | '/l/$userId'
     | '/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -138,6 +148,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/sharing'
     | '/tracking'
+    | '/l/$userId'
     | '/'
   id:
     | '__root__'
@@ -151,6 +162,7 @@ export interface FileRouteTypes {
     | '/_layout/settings'
     | '/_layout/sharing'
     | '/_layout/tracking'
+    | '/l/$userId'
     | '/_layout/'
   fileRoutesById: FileRoutesById
 }
@@ -160,6 +172,7 @@ export interface RootRouteChildren {
   RecoverPasswordRoute: typeof RecoverPasswordRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SignupRoute: typeof SignupRoute
+  LUserIdRoute: typeof LUserIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -205,6 +218,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/'
       preLoaderRoute: typeof LayoutIndexRouteImport
       parentRoute: typeof LayoutRoute
+    }
+    '/l/$userId': {
+      id: '/l/$userId'
+      path: '/l/$userId'
+      fullPath: '/l/$userId'
+      preLoaderRoute: typeof LUserIdRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_layout/tracking': {
       id: '/_layout/tracking'
@@ -271,6 +291,7 @@ const rootRouteChildren: RootRouteChildren = {
   RecoverPasswordRoute: RecoverPasswordRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SignupRoute: SignupRoute,
+  LUserIdRoute: LUserIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -6,7 +6,12 @@ from fastapi import APIRouter, HTTPException
 
 from app.api.deps import CurrentUser
 from app.features.url_parser.models import ParseUrlRequest, ParseUrlResponse
-from app.features.url_parser.service import FetchError, ParseError, parse_url
+from app.features.url_parser.service import (
+    BlockedUrlError,
+    FetchError,
+    ParseError,
+    parse_url,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +35,11 @@ async def parse_product_url(
 
     try:
         metadata, extraction_method = await parse_url(url_str)
+    except BlockedUrlError:
+        raise HTTPException(
+            status_code=422,
+            detail="Wishlist doesn't open links to private or local network addresses.",
+        )
     except FetchError as e:
         logger.warning(
             f"FetchError for {url_str}: {e.message} (status={e.status_code})"

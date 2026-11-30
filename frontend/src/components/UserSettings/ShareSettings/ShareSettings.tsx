@@ -39,6 +39,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import useAuth from "@/hooks/useAuth"
 import useCustomToast from "@/hooks/useCustomToast"
 import { handleError } from "@/utils"
+import InviteSection from "./InviteSection"
 
 const shareFormSchema = z.object({
   email: z.string().email("Please enter a valid email address"),
@@ -272,6 +273,8 @@ function ShareSettings() {
       )}
 
       <Separator />
+
+      <InviteSection />
 
       {/* Wishlists Shared With Me Section */}
       <section className="space-y-3">

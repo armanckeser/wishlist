@@ -217,7 +217,7 @@ export type GiftedItemPublic = {
     added_at: string;
     status: "gifted";
     gifted_at: string;
-    bought_by_id: string;
+    bought_by_id?: (string | null);
     gifter_display_name?: (string | null);
     gift_message?: (string | null);
     tracking_url?: (string | null);
@@ -243,6 +243,14 @@ export type GiftRequest = {
 
 export type HTTPValidationError = {
     detail?: Array<ValidationError>;
+};
+
+/**
+ * A token that lets one person sign up while sign-up is invite-only.
+ */
+export type InviteLink = {
+    token: string;
+    expires_days: number;
 };
 
 /**
@@ -398,6 +406,24 @@ export type PrivateUserCreate = {
     is_verified?: boolean;
 };
 
+export type PublicGiftRequest = {
+    gifter_display_name?: (string | null);
+    gift_message?: (string | null);
+};
+
+export type PublicList = {
+    owner_name: string;
+    items: Array<PublicListItem>;
+};
+
+export type PublicListItem = {
+    id: string;
+    title: string;
+    price_cents: number;
+    image_url: (string | null);
+    product_url: (string | null);
+};
+
 /**
  * API response for a purchased item.
  */
@@ -454,6 +480,15 @@ export type PushSubscriptionPublic = {
     id: string;
     created_at: string;
 };
+
+/**
+ * Whether someone can create an account right now, and how.
+ */
+export type SignupMode = {
+    mode: 'open' | 'invite' | 'closed';
+};
+
+export type mode = 'open' | 'invite' | 'closed';
 
 /**
  * JSON payload containing access token.
@@ -632,6 +667,7 @@ export type UserRegister = {
     email: string;
     password: string;
     full_name?: (string | null);
+    invite?: (string | null);
 };
 
 /**
@@ -907,6 +943,20 @@ export type PrivateCreateUserResponse = (UserPublic);
 
 export type PrivatePrepopulateTestDataResponse = (PrepopulateResponse);
 
+export type PublicListReadPublicListData = {
+    userId: string;
+};
+
+export type PublicListReadPublicListResponse = (PublicList);
+
+export type PublicListGiftPublicItemData = {
+    itemId: string;
+    requestBody: PublicGiftRequest;
+    userId: string;
+};
+
+export type PublicListGiftPublicItemResponse = (Message);
+
 export type PushGetVapidKeyResponse = (VapidKeyPublic);
 
 export type PushSubscribeToPushData = {
@@ -993,6 +1043,10 @@ export type UsersUpdatePasswordMeData = {
 };
 
 export type UsersUpdatePasswordMeResponse = (Message);
+
+export type UsersReadSignupModeResponse = (SignupMode);
+
+export type UsersCreateInviteResponse = (InviteLink);
 
 export type UsersRegisterUserData = {
     requestBody: UserRegister;

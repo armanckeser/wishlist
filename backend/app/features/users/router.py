@@ -1,6 +1,7 @@
 """User management routes."""
 
 import uuid
+from datetime import timedelta
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -8,8 +9,15 @@ from sqlmodel import col, delete, func, select
 
 from app.api.deps import CurrentUser, SessionDep, get_current_active_superuser
 from app.core.config import settings
-from app.core.security import get_password_hash, verify_password
+from app.core.security import (
+    create_invite_token,
+    get_password_hash,
+    is_valid_invite_token,
+    verify_password,
+)
 from app.features.users.models import (
+    InviteLink,
+    SignupMode,
     UpdatePassword,
     User,
     UserCreate,
@@ -123,16 +131,46 @@ def delete_user_me(session: SessionDep, current_user: CurrentUser) -> Any:
     return Message(message="User deleted successfully")
 
 
+INVITE_EXPIRE_DAYS = 7
+
+
+def current_signup_mode(session: SessionDep) -> str:
+    """The first account can always be created; after that SIGNUP decides."""
+    has_users = session.exec(select(User.id).limit(1)).first() is not None
+    return settings.SIGNUP if has_users else "open"
+
+
+@router.get("/signup-mode", response_model=SignupMode)
+def read_signup_mode(session: SessionDep) -> Any:
+    return SignupMode(mode=current_signup_mode(session))
+
+
+@router.post("/invite", response_model=InviteLink)
+def create_invite(_current_user: CurrentUser) -> Any:
+    """An invite link token, valid for a week, for sign-up while it is invite-only."""
+    token = create_invite_token(timedelta(days=INVITE_EXPIRE_DAYS))
+    return InviteLink(token=token, expires_days=INVITE_EXPIRE_DAYS)
+
+
 @router.post("/signup", response_model=UserPublic)
 def register_user(session: SessionDep, user_in: UserRegister) -> Any:
     """Create new user without the need to be logged in."""
+    mode = current_signup_mode(session)
+    if mode == "closed":
+        raise HTTPException(status_code=403, detail="Sign-up is closed on this server")
+    if mode == "invite" and not (
+        user_in.invite and is_valid_invite_token(user_in.invite)
+    ):
+        raise HTTPException(
+            status_code=403, detail="Sign-up needs an invite link from someone here"
+        )
     user = get_user_by_email(session=session, email=user_in.email)
     if user:
         raise HTTPException(
             status_code=400,
             detail="The user with this email already exists in the system",
         )
-    user_create = UserCreate.model_validate(user_in)
+    user_create = UserCreate.model_validate(user_in.model_dump(exclude={"invite"}))
     user = create_user(session=session, user_create=user_create)
     return user
 

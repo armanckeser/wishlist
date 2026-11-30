@@ -203,8 +203,6 @@ def wishlist_item_to_public(
     if item.status == WishlistItemStatus.GIFTED:
         if item.gifted_at is None:
             raise ValueError("Gifted item must have gifted_at set")
-        if item.bought_by_id is None:
-            raise ValueError("Gifted item must have bought_by_id set")
         tracking_info = _derive_tracking_info(item.tracking_data)
         return GiftedItemPublic(
             id=item.id,
@@ -335,7 +333,7 @@ def mark_as_purchased(
 def mark_as_gifted(
     session: Session,
     item: WishlistItem,
-    gifter_id: uuid.UUID,
+    gifter_id: uuid.UUID | None,
     gift_message: str | None = None,
     gifter_display_name: str | None = None,
     tracking_url: str | None = None,
@@ -348,7 +346,7 @@ def mark_as_gifted(
     Args:
         session: Database session.
         item: The wishlist item to mark as gifted.
-        gifter_id: UUID of the user giving the gift.
+        gifter_id: UUID of the user giving the gift; None for a visitor with the link.
         gift_message: Optional message from the gifter.
         gifter_display_name: Optional display name for the gifter.
         tracking_url: Optional URL to track the shipment.
@@ -381,7 +379,7 @@ def mark_as_gifted(
             "item_id": str(item.id),
             "item_title": item.title,
             "item_image_url": item.image_url,
-            "gifter_id": str(gifter_id),
+            "gifter_id": str(gifter_id) if gifter_id else None,
             "gifter_name": gifter_display_name or "Someone",
             "gift_message": gift_message,
         },

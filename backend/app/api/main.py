@@ -7,6 +7,7 @@ from app.features.budget.router import router as budget_router
 from app.features.category.router import router as category_router
 from app.features.notification.router import router as notification_router
 from app.features.price_tracking.router import router as price_tracking_router
+from app.features.public_list.router import router as public_list_router
 from app.features.push.router import router as push_router
 from app.features.tracking.router import router as tracking_router
 from app.features.url_parser.router import router as url_parser_router
@@ -27,6 +28,7 @@ api_router.include_router(url_parser_router)
 api_router.include_router(push_router)
 api_router.include_router(tracking_router)
 api_router.include_router(price_tracking_router)
+api_router.include_router(public_list_router)
 
 
 if settings.ENVIRONMENT == "local":

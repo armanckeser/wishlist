@@ -28,6 +28,24 @@ def create_access_token(subject: str | Any, expires_delta: timedelta) -> str:
     return encoded_jwt
 
 
+def _invite_key() -> str:
+    # A separate key, so an invite can never pass as a login token.
+    return f"{settings.SECRET_KEY}:invite"
+
+
+def create_invite_token(expires_delta: timedelta) -> str:
+    expire = datetime.now(timezone.utc) + expires_delta
+    return jwt.encode({"exp": expire}, _invite_key(), algorithm=ALGORITHM)
+
+
+def is_valid_invite_token(token: str) -> bool:
+    try:
+        jwt.decode(token, _invite_key(), algorithms=[ALGORITHM])
+    except jwt.InvalidTokenError:
+        return False
+    return True
+
+
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     try:
         return bcrypt.checkpw(

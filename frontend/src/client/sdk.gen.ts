@@ -3,7 +3,7 @@
 import type { CancelablePromise } from './core/CancelablePromise';
 import { OpenAPI } from './core/OpenAPI';
 import { request as __request } from './core/request';
-import type { BudgetGetBudgetResponse, BudgetUpdateBudgetData, BudgetUpdateBudgetResponse, BudgetUnfreezeBudgetResponse, CategoriesReadCategoriesResponse, CategoriesCreateNewCategoryData, CategoriesCreateNewCategoryResponse, CategoriesReadCategoryData, CategoriesReadCategoryResponse, CategoriesUpdateCategoryEndpointData, CategoriesUpdateCategoryEndpointResponse, CategoriesDeleteCategoryEndpointData, CategoriesDeleteCategoryEndpointResponse, CategoriesGetCategorySuggestionsData, CategoriesGetCategorySuggestionsResponse, LoginLoginAccessTokenData, LoginLoginAccessTokenResponse, LoginTestTokenResponse, LoginRecoverPasswordData, LoginRecoverPasswordResponse, LoginResetPasswordData, LoginResetPasswordResponse, LoginRecoverPasswordHtmlContentData, LoginRecoverPasswordHtmlContentResponse, NotificationsListNotificationsData, NotificationsListNotificationsResponse, NotificationsReadUnreadCountResponse, NotificationsMarkNotificationReadData, NotificationsMarkNotificationReadResponse, NotificationsMarkAllNotificationsReadResponse, PriceTrackingReadPriceHistoryData, PriceTrackingReadPriceHistoryResponse, PriceTrackingEnablePriceTrackingData, PriceTrackingEnablePriceTrackingResponse, PriceTrackingDisablePriceTrackingData, PriceTrackingDisablePriceTrackingResponse, PriceTrackingRestartPriceTrackingData, PriceTrackingRestartPriceTrackingResponse, PriceTrackingCheckPriceNowData, PriceTrackingCheckPriceNowResponse, PrivateCreateUserData, PrivateCreateUserResponse, PrivatePrepopulateTestDataResponse, PushGetVapidKeyResponse, PushSubscribeToPushData, PushSubscribeToPushResponse, PushUnsubscribeFromPushData, PushUnsubscribeFromPushResponse, SharesReadMySharesResponse, SharesCreateNewShareData, SharesCreateNewShareResponse, SharesReadSharesWithMeResponse, SharesDeleteShareEndpointData, SharesDeleteShareEndpointResponse, TrackingParseTrackingData, TrackingParseTrackingResponse, TrackingListTrackedItemsResponse, TrackingGetTrackingStatusData, TrackingGetTrackingStatusResponse, TrackingSyncTrackingData, TrackingSyncTrackingResponse, TrackingSyncAllTrackingResponse, UrlParserParseProductUrlData, UrlParserParseProductUrlResponse, UsersReadUsersData, UsersReadUsersResponse, UsersCreateUserEndpointData, UsersCreateUserEndpointResponse, UsersReadUserMeResponse, UsersDeleteUserMeResponse, UsersUpdateUserMeData, UsersUpdateUserMeResponse, UsersUpdatePasswordMeData, UsersUpdatePasswordMeResponse, UsersRegisterUserData, UsersRegisterUserResponse, UsersReadUserByIdData, UsersReadUserByIdResponse, UsersUpdateUserEndpointData, UsersUpdateUserEndpointResponse, UsersDeleteUserData, UsersDeleteUserResponse, UtilsTestEmailData, UtilsTestEmailResponse, UtilsHealthCheckResponse, WishlistReadWishlistItemsData, WishlistReadWishlistItemsResponse, WishlistCreateItemData, WishlistCreateItemResponse, WishlistReadUserWishlistData, WishlistReadUserWishlistResponse, WishlistReadWishlistItemData, WishlistReadWishlistItemResponse, WishlistUpdateItemData, WishlistUpdateItemResponse, WishlistDeleteItemData, WishlistDeleteItemResponse, WishlistBulkDeleteItemsEndpointData, WishlistBulkDeleteItemsEndpointResponse, WishlistBulkSetCategoriesEndpointData, WishlistBulkSetCategoriesEndpointResponse, WishlistBulkArchiveItemsEndpointData, WishlistBulkArchiveItemsEndpointResponse, WishlistBulkUnarchiveItemsEndpointData, WishlistBulkUnarchiveItemsEndpointResponse, WishlistPurchaseItemData, WishlistPurchaseItemResponse, WishlistUndoItemEndpointData, WishlistUndoItemEndpointResponse, WishlistWaiveCooldownData, WishlistWaiveCooldownResponse, WishlistGetItemCategoriesData, WishlistGetItemCategoriesResponse, WishlistAddCategoriesToItemEndpointData, WishlistAddCategoriesToItemEndpointResponse, WishlistRemoveCategoryFromItemEndpointData, WishlistRemoveCategoryFromItemEndpointResponse, WishlistToggleMostDesiredEndpointData, WishlistToggleMostDesiredEndpointResponse, WishlistGiftItemData, WishlistGiftItemResponse } from './types.gen';
+import type { BudgetGetBudgetResponse, BudgetUpdateBudgetData, BudgetUpdateBudgetResponse, BudgetUnfreezeBudgetResponse, CategoriesReadCategoriesResponse, CategoriesCreateNewCategoryData, CategoriesCreateNewCategoryResponse, CategoriesReadCategoryData, CategoriesReadCategoryResponse, CategoriesUpdateCategoryEndpointData, CategoriesUpdateCategoryEndpointResponse, CategoriesDeleteCategoryEndpointData, CategoriesDeleteCategoryEndpointResponse, CategoriesGetCategorySuggestionsData, CategoriesGetCategorySuggestionsResponse, LoginLoginAccessTokenData, LoginLoginAccessTokenResponse, LoginTestTokenResponse, LoginRecoverPasswordData, LoginRecoverPasswordResponse, LoginResetPasswordData, LoginResetPasswordResponse, LoginRecoverPasswordHtmlContentData, LoginRecoverPasswordHtmlContentResponse, NotificationsListNotificationsData, NotificationsListNotificationsResponse, NotificationsReadUnreadCountResponse, NotificationsMarkNotificationReadData, NotificationsMarkNotificationReadResponse, NotificationsMarkAllNotificationsReadResponse, PriceTrackingReadPriceHistoryData, PriceTrackingReadPriceHistoryResponse, PriceTrackingEnablePriceTrackingData, PriceTrackingEnablePriceTrackingResponse, PriceTrackingDisablePriceTrackingData, PriceTrackingDisablePriceTrackingResponse, PriceTrackingRestartPriceTrackingData, PriceTrackingRestartPriceTrackingResponse, PriceTrackingCheckPriceNowData, PriceTrackingCheckPriceNowResponse, PrivateCreateUserData, PrivateCreateUserResponse, PrivatePrepopulateTestDataResponse, PublicListReadPublicListData, PublicListReadPublicListResponse, PublicListGiftPublicItemData, PublicListGiftPublicItemResponse, PushGetVapidKeyResponse, PushSubscribeToPushData, PushSubscribeToPushResponse, PushUnsubscribeFromPushData, PushUnsubscribeFromPushResponse, SharesReadMySharesResponse, SharesCreateNewShareData, SharesCreateNewShareResponse, SharesReadSharesWithMeResponse, SharesDeleteShareEndpointData, SharesDeleteShareEndpointResponse, TrackingParseTrackingData, TrackingParseTrackingResponse, TrackingListTrackedItemsResponse, TrackingGetTrackingStatusData, TrackingGetTrackingStatusResponse, TrackingSyncTrackingData, TrackingSyncTrackingResponse, TrackingSyncAllTrackingResponse, UrlParserParseProductUrlData, UrlParserParseProductUrlResponse, UsersReadUsersData, UsersReadUsersResponse, UsersCreateUserEndpointData, UsersCreateUserEndpointResponse, UsersReadUserMeResponse, UsersDeleteUserMeResponse, UsersUpdateUserMeData, UsersUpdateUserMeResponse, UsersUpdatePasswordMeData, UsersUpdatePasswordMeResponse, UsersReadSignupModeResponse, UsersCreateInviteResponse, UsersRegisterUserData, UsersRegisterUserResponse, UsersReadUserByIdData, UsersReadUserByIdResponse, UsersUpdateUserEndpointData, UsersUpdateUserEndpointResponse, UsersDeleteUserData, UsersDeleteUserResponse, UtilsTestEmailData, UtilsTestEmailResponse, UtilsHealthCheckResponse, WishlistReadWishlistItemsData, WishlistReadWishlistItemsResponse, WishlistCreateItemData, WishlistCreateItemResponse, WishlistReadUserWishlistData, WishlistReadUserWishlistResponse, WishlistReadWishlistItemData, WishlistReadWishlistItemResponse, WishlistUpdateItemData, WishlistUpdateItemResponse, WishlistDeleteItemData, WishlistDeleteItemResponse, WishlistBulkDeleteItemsEndpointData, WishlistBulkDeleteItemsEndpointResponse, WishlistBulkSetCategoriesEndpointData, WishlistBulkSetCategoriesEndpointResponse, WishlistBulkArchiveItemsEndpointData, WishlistBulkArchiveItemsEndpointResponse, WishlistBulkUnarchiveItemsEndpointData, WishlistBulkUnarchiveItemsEndpointResponse, WishlistPurchaseItemData, WishlistPurchaseItemResponse, WishlistUndoItemEndpointData, WishlistUndoItemEndpointResponse, WishlistWaiveCooldownData, WishlistWaiveCooldownResponse, WishlistGetItemCategoriesData, WishlistGetItemCategoriesResponse, WishlistAddCategoriesToItemEndpointData, WishlistAddCategoriesToItemEndpointResponse, WishlistRemoveCategoryFromItemEndpointData, WishlistRemoveCategoryFromItemEndpointResponse, WishlistToggleMostDesiredEndpointData, WishlistToggleMostDesiredEndpointResponse, WishlistGiftItemData, WishlistGiftItemResponse } from './types.gen';
 
 export class BudgetService {
     /**
@@ -514,6 +514,53 @@ export class PrivateService {
     }
 }
 
+export class PublicListService {
+    /**
+     * Read Public List
+     * @param data The data for the request.
+     * @param data.userId
+     * @returns PublicList Successful Response
+     * @throws ApiError
+     */
+    public static readPublicList(data: PublicListReadPublicListData): CancelablePromise<PublicListReadPublicListResponse> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/v1/public/lists/{user_id}',
+            path: {
+                user_id: data.userId
+            },
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+    
+    /**
+     * Gift Public Item
+     * @param data The data for the request.
+     * @param data.userId
+     * @param data.itemId
+     * @param data.requestBody
+     * @returns Message Successful Response
+     * @throws ApiError
+     */
+    public static giftPublicItem(data: PublicListGiftPublicItemData): CancelablePromise<PublicListGiftPublicItemResponse> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/v1/public/lists/{user_id}/items/{item_id}/gift',
+            path: {
+                user_id: data.userId,
+                item_id: data.itemId
+            },
+            body: data.requestBody,
+            mediaType: 'application/json',
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+}
+
 export class PushService {
     /**
      * Get Vapid Key
@@ -882,6 +929,31 @@ export class UsersService {
             errors: {
                 422: 'Validation Error'
             }
+        });
+    }
+    
+    /**
+     * Read Signup Mode
+     * @returns SignupMode Successful Response
+     * @throws ApiError
+     */
+    public static readSignupMode(): CancelablePromise<UsersReadSignupModeResponse> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/v1/users/signup-mode'
+        });
+    }
+    
+    /**
+     * Create Invite
+     * An invite link token, valid for a week, for sign-up while it is invite-only.
+     * @returns InviteLink Successful Response
+     * @throws ApiError
+     */
+    public static createInvite(): CancelablePromise<UsersCreateInviteResponse> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/v1/users/invite'
         });
     }
     

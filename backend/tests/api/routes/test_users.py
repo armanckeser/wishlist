@@ -1,6 +1,7 @@
 import uuid
 from unittest.mock import patch
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session, select
 
@@ -304,7 +305,12 @@ def test_register_user(client: TestClient, db: Session) -> None:
     assert verify_password(password, user_db.hashed_password)
 
 
-def test_register_user_already_exists_error(client: TestClient, superuser) -> None:  # noqa: ARG001
+def test_register_user_already_exists_error(
+    client: TestClient,
+    superuser,  # noqa: ARG001
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings, "SIGNUP", "open")
     password = random_lower_string()
     full_name = random_lower_string()
     data = {

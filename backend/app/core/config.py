@@ -109,6 +109,10 @@ class Settings(BaseSettings):
     FIRST_SUPERUSER: EmailStr | None = None
     FIRST_SUPERUSER_PASSWORD: str | None = None
 
+    # Who may create an account once the first one exists: anyone ("open"), people
+    # holding an invite link from a signed-in user ("invite"), or nobody ("closed").
+    SIGNUP: Literal["open", "invite", "closed"] = "invite"
+
     # Set in the single image: the built web app, served next to the API.
     WEB_ROOT: str | None = None
 

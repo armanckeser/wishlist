@@ -948,8 +948,15 @@ export const GiftedItemPublicSchema = {
             title: 'Gifted At'
         },
         bought_by_id: {
-            type: 'string',
-            format: 'uuid',
+            anyOf: [
+                {
+                    type: 'string',
+                    format: 'uuid'
+                },
+                {
+                    type: 'null'
+                }
+            ],
             title: 'Bought By Id'
         },
         gifter_display_name: {
@@ -1075,7 +1082,7 @@ export const GiftedItemPublicSchema = {
         }
     },
     type: 'object',
-    required: ['title', 'price_cents', 'id', 'owner_id', 'added_at', 'status', 'gifted_at', 'bought_by_id'],
+    required: ['title', 'price_cents', 'id', 'owner_id', 'added_at', 'status', 'gifted_at'],
     title: 'GiftedItemPublic',
     description: 'API response for a gifted item.'
 } as const;
@@ -1092,6 +1099,23 @@ export const HTTPValidationErrorSchema = {
     },
     type: 'object',
     title: 'HTTPValidationError'
+} as const;
+
+export const InviteLinkSchema = {
+    properties: {
+        token: {
+            type: 'string',
+            title: 'Token'
+        },
+        expires_days: {
+            type: 'integer',
+            title: 'Expires Days'
+        }
+    },
+    type: 'object',
+    required: ['token', 'expires_days'],
+    title: 'InviteLink',
+    description: 'A token that lets one person sign up while sign-up is invite-only.'
 } as const;
 
 export const MessageSchema = {
@@ -1665,6 +1689,99 @@ export const PrivateUserCreateSchema = {
     title: 'PrivateUserCreate'
 } as const;
 
+export const PublicGiftRequestSchema = {
+    properties: {
+        gifter_display_name: {
+            anyOf: [
+                {
+                    type: 'string',
+                    maxLength: 100
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Gifter Display Name'
+        },
+        gift_message: {
+            anyOf: [
+                {
+                    type: 'string',
+                    maxLength: 500
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Gift Message'
+        }
+    },
+    type: 'object',
+    title: 'PublicGiftRequest'
+} as const;
+
+export const PublicListSchema = {
+    properties: {
+        owner_name: {
+            type: 'string',
+            title: 'Owner Name'
+        },
+        items: {
+            items: {
+                '$ref': '#/components/schemas/PublicListItem'
+            },
+            type: 'array',
+            title: 'Items'
+        }
+    },
+    type: 'object',
+    required: ['owner_name', 'items'],
+    title: 'PublicList'
+} as const;
+
+export const PublicListItemSchema = {
+    properties: {
+        id: {
+            type: 'string',
+            format: 'uuid',
+            title: 'Id'
+        },
+        title: {
+            type: 'string',
+            title: 'Title'
+        },
+        price_cents: {
+            type: 'integer',
+            title: 'Price Cents'
+        },
+        image_url: {
+            anyOf: [
+                {
+                    type: 'string'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Image Url'
+        },
+        product_url: {
+            anyOf: [
+                {
+                    type: 'string'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Product Url'
+        }
+    },
+    type: 'object',
+    required: ['id', 'title', 'price_cents', 'image_url', 'product_url'],
+    title: 'PublicListItem'
+} as const;
+
 export const PurchaseRequestSchema = {
     properties: {
         tracking_url: {
@@ -1968,6 +2085,20 @@ export const PushSubscriptionPublicSchema = {
     required: ['endpoint', 'p256dh_key', 'auth_key', 'id', 'created_at'],
     title: 'PushSubscriptionPublic',
     description: 'API response for a push subscription.'
+} as const;
+
+export const SignupModeSchema = {
+    properties: {
+        mode: {
+            type: 'string',
+            enum: ['open', 'invite', 'closed'],
+            title: 'Mode'
+        }
+    },
+    type: 'object',
+    required: ['mode'],
+    title: 'SignupMode',
+    description: 'Whether someone can create an account right now, and how.'
 } as const;
 
 export const TokenSchema = {
@@ -2708,6 +2839,17 @@ export const UserRegisterSchema = {
                 }
             ],
             title: 'Full Name'
+        },
+        invite: {
+            anyOf: [
+                {
+                    type: 'string'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Invite'
         }
     },
     type: 'object',

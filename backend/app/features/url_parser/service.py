@@ -1,11 +1,13 @@
 """URL parsing service with unified fetch-and-extract pipeline."""
 
+import ipaddress
 import logging
 import random
+import socket
 import time
 from collections.abc import Awaitable, Callable
 from functools import lru_cache
-from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
+from urllib.parse import parse_qs, urlencode, urljoin, urlparse, urlunparse
 
 import httpx
 from curl_cffi import requests as curl_requests
@@ -108,6 +110,13 @@ class FetchError(Exception):
         self.status_code = status_code
         self.message = message
         super().__init__(f"Failed to fetch {url}: {message}")
+
+
+class BlockedUrlError(FetchError):
+    """The URL points at a private, loopback or otherwise non-public address."""
+
+    def __init__(self, url: str):
+        super().__init__(url, message="private or local network address")
 
 
 class ParseError(Exception):
@@ -215,6 +224,46 @@ def _requires_flaresolverr(url: str) -> bool:
 FetchMethod = Callable[[str, float], Awaitable[FetchResult | None]]
 
 
+MAX_REDIRECTS = 5
+
+
+def require_public_url(url: str) -> None:
+    """Raise BlockedUrlError unless every address the URL's host resolves to is public.
+
+    Any signed-in user can make the server fetch a link, so a link must never
+    reach the server's own network (router admin pages, other containers).
+    """
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise BlockedUrlError(url)
+    try:
+        infos = socket.getaddrinfo(parsed.hostname, parsed.port or 443)
+    except (socket.gaierror, UnicodeError):
+        return  # an unknown host fails at the fetch like any dead link
+    for info in infos:
+        address = ipaddress.ip_address(info[4][0].split("%")[0])
+        if not address.is_global:
+            raise BlockedUrlError(url)
+
+
+async def _check_request(request: httpx.Request) -> None:
+    require_public_url(str(request.url))
+
+
+def _curl_get(
+    session: curl_requests.Session, url: str, timeout: float
+) -> curl_requests.Response:
+    """GET following redirects by hand, so each hop is checked before it is requested."""
+    for _ in range(MAX_REDIRECTS + 1):
+        require_public_url(url)
+        response = session.get(url, timeout=timeout, allow_redirects=False)
+        location = response.headers.get("location")
+        if response.status_code not in (301, 302, 303, 307, 308) or not location:
+            return response
+        url = urljoin(url, location)
+    raise curl_requests.RequestsError(f"Too many redirects for {url}")
+
+
 # Per-domain session cache for curl_cffi (keeps cookies, reduces connection overhead)
 @lru_cache(maxsize=32)
 def _get_curl_session(_domain: str) -> curl_requests.Session:
@@ -237,13 +286,16 @@ async def _fetch_httpx(url: str, timeout: float) -> FetchResult | None:
 
     try:
         async with httpx.AsyncClient(
-            follow_redirects=True, timeout=timeout, headers=headers
+            follow_redirects=True,
+            timeout=timeout,
+            headers=headers,
+            event_hooks={"request": [_check_request]},
         ) as client:
             # Warmup: hit homepage first for cookies (quick timeout)
             try:
                 await client.get(homepage, timeout=warmup_timeout)
                 _random_delay(0.3, 0.8)
-            except httpx.HTTPError:
+            except (httpx.HTTPError, BlockedUrlError):
                 pass
 
             response = await client.get(url)
@@ -271,11 +323,11 @@ async def _fetch_curl_cffi(url: str, timeout: float) -> FetchResult | None:
     try:
         # Only do warmup navigation once per domain per process lifetime
         if domain not in _warmed_up_domains:
-            session.get(homepage, timeout=timeout)
+            _curl_get(session, homepage, timeout)
             _warmed_up_domains.add(domain)
             _random_delay(0.5, 1.5)
 
-        response = session.get(url, timeout=timeout)
+        response = _curl_get(session, url, timeout)
         if response.status_code >= 400:
             logger.debug(f"curl_cffi got {response.status_code} for {url}")
             return None
@@ -291,6 +343,7 @@ async def _fetch_flaresolverr(url: str, timeout: float) -> FetchResult | None:
         logger.debug("FlareSolverr not configured")
         return None
 
+    require_public_url(url)
     payload = {"cmd": "request.get", "url": url, "maxTimeout": int(timeout * 1000)}
 
     try:

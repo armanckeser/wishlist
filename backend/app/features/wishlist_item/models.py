@@ -238,7 +238,7 @@ class GiftedItemPublic(WishlistItemBase):
     added_at: datetime
     status: Literal["gifted"]
     gifted_at: datetime
-    bought_by_id: uuid.UUID
+    bought_by_id: uuid.UUID | None = None
     gifter_display_name: str | None = None
     gift_message: str | None = None
     tracking_url: str | None = None

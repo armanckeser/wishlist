@@ -29,6 +29,9 @@ services:
       # Optional: an account created on first start. Without it, sign up from the login page.
       FIRST_SUPERUSER: ${FIRST_SUPERUSER:-}
       FIRST_SUPERUSER_PASSWORD: ${FIRST_SUPERUSER_PASSWORD:-}
+      # Who can sign up after the first account: invite (an invite link from someone
+      # signed in), open (anyone who can reach the address) or closed.
+      SIGNUP: ${SIGNUP:-invite}
       # Optional: email for password resets and notifications.
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}

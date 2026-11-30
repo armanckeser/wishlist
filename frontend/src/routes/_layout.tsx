@@ -21,10 +21,18 @@ import { isLoggedIn } from "@/hooks/useAuth"
 import { useNotifications } from "@/hooks/useNotifications"
 import { useWhatsNew } from "@/hooks/useWhatsNew"
 
+const UUID_PATH =
+  /^\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i
+
 export const Route = createFileRoute("/_layout")({
   component: Layout,
-  beforeLoad: async () => {
+  beforeLoad: async ({ location }) => {
     if (!isLoggedIn()) {
+      // A shared list link opened by someone without an account.
+      const listOwner = location.pathname.match(UUID_PATH)?.[1]
+      if (listOwner) {
+        throw redirect({ to: "/l/$userId", params: { userId: listOwner } })
+      }
       throw redirect({
         to: "/login",
       })

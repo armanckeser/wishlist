@@ -43,7 +43,7 @@ Unraid's Community Apps doesn't list it yet; [selfhost-apps](https://github.com/
 - **Wait before you buy.** Set a rule like "3 days for every $100"; each item counts down.
 - **Pay for impulse.** Buying before an item is ready freezes your balance for 7 days.
 - **Paste a link.** Name, photo and price come from the URL, with daily price checks.
-- **Share it for gifts.** Friends can gift an item from your list, and you get notified.
+- **Share it for gifts.** Make your list public, and friends who open the link can claim an item without signing up. You get a notification.
 
 <details>
 <summary>Why this exists</summary>
@@ -54,7 +54,7 @@ spending concrete again.
 
 </details>
 
-If Wishlist is useful to you, starring the repo helps other people find it, and [armanckeser.com/subscribe](https://armanckeser.com/subscribe) has ways to hear about new releases.
+If Wishlist is useful to you, starring the repo helps other people find it. More apps from the same author are on [GitHub](https://github.com/armanckeser).
 
 Developing: [development.md](development.md). Self-hosting: [deployment.md](deployment.md).
 

@@ -2,7 +2,7 @@
 
 import uuid
 from enum import Enum
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING, Literal, Optional
 
 from pydantic import EmailStr
 from sqlmodel import Field, Relationship, SQLModel
@@ -44,6 +44,20 @@ class UserRegister(SQLModel):
     email: EmailStr = Field(max_length=255)
     password: str = Field(min_length=8, max_length=128)
     full_name: str | None = Field(default=None, max_length=255)
+    invite: str | None = None
+
+
+class SignupMode(SQLModel):
+    """Whether someone can create an account right now, and how."""
+
+    mode: Literal["open", "invite", "closed"]
+
+
+class InviteLink(SQLModel):
+    """A token that lets one person sign up while sign-up is invite-only."""
+
+    token: str
+    expires_days: int
 
 
 class UserUpdate(UserBase):
