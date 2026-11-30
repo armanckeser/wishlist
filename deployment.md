@@ -34,6 +34,19 @@ Settings, all optional, as environment variables next to the stack (a `.env` fil
 
 Put it behind HTTPS for push notifications and for installing it to a phone's home screen.
 
+## Security
+
+- **Ports:** Wishlist publishes one port (`PORT`, default 8080). Postgres stays on the stack's internal network.
+- **Sign-up is open.** Anyone who can reach the address can create an account; friends need one to see a list you share. If the app faces the internet, put Wishlist behind your reverse proxy's auth, a VPN such as Tailscale, or an IP allowlist, and set `FIRST_SUPERUSER` so the admin account exists before anyone else signs up.
+- **The server fetches the links you paste.** Wishlist downloads each product page to read the name, photo and price, and checks saved items again every day. The fetcher does not block private addresses, so any account can make the server request a page on your LAN. Another reason to keep sign-up limited to people you trust.
+- **Other outside requests:** when a store blocks the direct fetch, the server asks Google's cache for the page, which sends Google the product link. Browsers load the app's fonts from Google Fonts.
+- **Outside services, only if you set them:** FlareSolverr (`FLARESOLVERR_URL`) loads pages for stores with a JavaScript challenge; 17track (`SEVENTEENTRACK_SECURITY_KEY`) gets the tracking numbers you add; Sentry (`SENTRY_DSN`) gets error reports. None is on by default.
+- **Secrets:** the session key and Web Push keys are generated on first start and stored in the database (`instance_secret` table). Set `SECRET_KEY` and the VAPID variables yourself to keep them out of the database. Change `DB_PASSWORD` before the first start.
+- **Sessions** last 8 days. Use HTTPS: push notifications and installing to a phone need HTTPS, and logins should never cross the network in plain text.
+- **Your data** is in the Postgres volume (the `/data` volume for the one-container image). Back up the database with `pg_dump`, as in [The Pi](#the-pi) below.
+
+Report a vulnerability: [SECURITY.md](SECURITY.md).
+
 ## Releases
 
 Publish a GitHub release vX.Y.Z → `.github/workflows/release.yml` builds the amd64 + arm64 image
