@@ -44,7 +44,7 @@ export const whatsNewContent: WhatsNewContent = {
       heading: "Watch Prices Drop",
       description:
         "We check prices on your wishlisted items every day and chart how they move. See a markdown the moment it happens, so you know exactly when to buy.",
-      image: "/whats-new/price-tracking.png",
+      image: `${import.meta.env?.BASE_URL ?? "/"}whats-new/price-tracking.png`,
     },
   ],
 }

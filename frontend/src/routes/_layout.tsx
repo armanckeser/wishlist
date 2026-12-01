@@ -78,6 +78,17 @@ function LayoutContent() {
 
   return (
     <>
+      {import.meta.env.VITE_DEMO && (
+        <div className="shrink-0 bg-primary px-4 py-1.5 text-center text-xs text-primary-foreground">
+          Demo with sample data. Changes reset when you reload.{" "}
+          <a
+            href="https://github.com/armanckeser/wishlist"
+            className="font-medium underline underline-offset-2"
+          >
+            Run your own
+          </a>
+        </div>
+      )}
       {/* Shell chrome. The header is a plain flex child of #root rather than
           position:sticky — the document no longer scrolls, so it is pinned by
           the shell layout itself and never participates in a scroll. */}

@@ -1,0 +1,65 @@
+name: Deploy site and demo to Pages
+
+# The product site: the static pages in site/ at the root, and under /demo/
+# the real web app built with VITE_DEMO=1, which answers every API call from in-memory
+# sample data (frontend/src/demo). No server, and a reload starts over.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      # base_path is "/<repo>" on github.io and empty on a custom domain.
+      - id: pages
+        uses: actions/configure-pages@v5
+      - name: Build the demo
+        run: npx vite build
+        env:
+          VITE_DEMO: '1'
+          VITE_API_URL: ''
+          VITE_BASE: ${{ steps.pages.outputs.base_path }}/demo/
+      # Pages has no SPA fallback; the demo's index.html as the 404 page gives its deep links a route.
+      - name: Assemble the site
+        working-directory: .
+        run: |
+          cp -r site _site
+          cp img/hero.gif _site/img/
+          cp -r frontend/dist _site/demo
+          cp frontend/dist/index.html _site/404.html
+          curl -fsSL https://cdn.jsdelivr.net/npm/@ui-sdk/web@0.1.0-beta.23/browser/web.css -o _site/web.css
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

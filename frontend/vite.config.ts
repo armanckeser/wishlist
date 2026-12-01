@@ -16,6 +16,8 @@ const dirname =
 
 // More info at: https://storybook.js.org/docs/next/writing-tests/integrations/vitest-addon
 export default defineConfig({
+  // The Pages demo is served under /<repo>/; everything else at the root.
+  base: process.env.VITE_BASE || "/",
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

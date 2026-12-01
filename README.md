@@ -5,6 +5,8 @@ Wishlist makes you wait: your allowance grows by the second, and nothing is read
   <img src="img/hero.gif" alt="The balance ticks up from $214.80; buying $165 sneakers that are still cooling off drops it to $49.80 and freezes it for 7 days" width="360" />
 </p>
 
+Try Wishlist in your browser first: [the demo](https://getwishlist.armanckeser.com/demo/) runs on sample data, and nothing you do there is saved. Guides are at [getwishlist.armanckeser.com](https://getwishlist.armanckeser.com/).
+
 ```bash
 docker compose -f oci://ghcr.io/armanckeser/wishlist-stack:latest up -d
 ```

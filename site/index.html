@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wishlist: a self-hosted wishlist that makes you wait before you buy</title>
+<meta name="description" content="A self-hosted wishlist with a monthly allowance, daily price checks and a public gift list.">
+<link rel="canonical" href="https://getwishlist.armanckeser.com/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Wishlist">
+<meta property="og:title" content="Wishlist: wait before you buy">
+<meta property="og:description" content="A self-hosted wishlist with a monthly allowance, daily price checks and a public gift list.">
+<meta property="og:url" content="https://getwishlist.armanckeser.com/">
+<meta property="og:image" content="https://getwishlist.armanckeser.com/img/wishlist-price-tracking.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="./favicon.svg">
+<link rel="stylesheet" href="./web.css">
+<link rel="stylesheet" href="./site.css">
+<script type="module" src="https://cdn.jsdelivr.net/npm/@ui-sdk/web@0.1.0-beta.23/browser/web.js"></script>
+</head>
+<body>
+<header><a href="./">Wishlist</a><a href="https://github.com/armanckeser/wishlist" rel="noopener">GitHub</a></header>
+<main>
+<h1>Wait before you buy</h1>
+<p>Wishlist is a self-hosted wishlist with a monthly allowance. Your balance goes up a little every second, and each saved item waits a set time per dollar, such as 3 days for every $100.</p>
+<p class="actions">
+<ui-button><a data-variant="solid" href="demo/">Try the demo</a></ui-button>
+<ui-button><a href="https://github.com/armanckeser/wishlist" rel="noopener">Source on GitHub</a></ui-button>
+</p>
+<figure>
+<img src="img/hero.gif" alt="The balance ticks up from $214.80; buying $165 sneakers that are still cooling off drops the balance to $49.80 and freezes the allowance for 7 days" width="360" height="754">
+<figcaption>Buying $165 sneakers early freezes the balance for 7 days.</figcaption>
+</figure>
+<h2>What Wishlist does</h2>
+<ul>
+<li>Paste a product link and Wishlist fills in the name, photo and price. Some stores need FlareSolverr.</li>
+<li>Buying before an item is ready freezes your balance for 7 days.</li>
+<li>Saved items are checked once a day. A price drop sends a push notification (needs HTTPS).</li>
+<li>Make your list public, and friends can claim a gift without an account.</li>
+</ul>
+<h2>Install</h2>
+<p>On a machine with Docker:</p>
+<pre><code>docker compose -f oci://ghcr.io/armanckeser/wishlist-stack:latest up -d</code></pre>
+<p>Open <code>http://&lt;server&gt;:8080</code> and sign up. The first account is the admin, and others need an invite link by default. The <a href="https://github.com/armanckeser/wishlist#readme" rel="noopener">README</a> lists Umbrel, CasaOS, Runtipi, Cosmos and Portainer catalogs, and <a href="https://github.com/armanckeser/wishlist/blob/main/deployment.md" rel="noopener">deployment.md</a> covers settings and security.</p>
+<p>The code is open under the AGPL-3.0.</p>
+</main>
+<footer>
+<ul>
+<li><a href="./guides/how-long-to-wait-before-buying/">How long should I wait before buying this?</a></li>
+<li><a href="./guides/self-hosted-gift-list/">A gift list you host yourself</a></li>
+<li><a href="./guides/camelcamelcamel-alternative/">A camelcamelcamel alternative for any store</a></li>
+</ul>
+</footer>
+</body>
+</html>
