@@ -16,7 +16,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import NamedTuple
 
-from sqlmodel import Session, col, select
+from sqlmodel import Session, and_, col, or_, select
 
 from app.core.exceptions import ValidationError
 from app.features.notification.models import NotificationType
@@ -25,6 +25,7 @@ from app.features.price_tracking.models import (
     CHECK_INTERVAL_HOURS,
     MANUAL_CHECK_COOLDOWN_MINUTES,
     MAX_CONSECUTIVE_FAILURES,
+    PAUSED_RETRY_DAYS,
     PriceCheckFailureReason,
     PriceCheckOutcome,
     PriceCheckResultPublic,
@@ -34,7 +35,11 @@ from app.features.price_tracking.models import (
     PricePointSource,
     PriceTrackingPublic,
 )
-from app.features.price_tracking.verification import verify_identity
+from app.features.price_tracking.verification import (
+    is_listing_url,
+    landed_elsewhere,
+    verify_identity,
+)
 from app.features.url_parser.service import ParseError, parse_url
 from app.features.wishlist_item.models import WishlistItem, WishlistItemStatus
 
@@ -53,6 +58,7 @@ ADDED_POINT_MIN_GAP = timedelta(hours=1)
 # Failures no amount of retrying will fix - the owner has to point the item
 # at a working product link.
 NEEDS_NEW_LINK = {
+    PriceCheckFailureReason.GONE,
     PriceCheckFailureReason.LINK_MOVED,
     PriceCheckFailureReason.DIFFERENT_PRODUCT,
 }
@@ -146,6 +152,7 @@ def tracking_to_public(item: WishlistItem) -> PriceTrackingPublic:
         paused=item.price_tracking_paused_at is not None,
         disabled_by_user=item.price_tracking_disabled_by_user,
         last_checked_at=item.price_checked_at,
+        last_priced_at=item.price_verified_at,
         last_error=item.price_check_error,
         last_error_reason=_reason_or_none(item.price_check_reason),
         consecutive_failures=item.price_check_failures,
@@ -164,9 +171,10 @@ def tracking_to_public(item: WishlistItem) -> PriceTrackingPublic:
 # Short, plain messages. The UI pairs them with a one-word status, so they
 # never need to explain what happened twice.
 FAILURE_MESSAGES = {
-    PriceCheckFailureReason.BLOCKED: "The store blocked the check.",
+    PriceCheckFailureReason.BLOCKED: "This store doesn't allow price checks.",
     PriceCheckFailureReason.UNREACHABLE: "Couldn't reach the store.",
     PriceCheckFailureReason.NO_PRICE: "No price on the page - it may be sold out.",
+    PriceCheckFailureReason.GONE: "The store no longer has this page.",
     PriceCheckFailureReason.LINK_MOVED: "The link now opens a different page.",
     PriceCheckFailureReason.DIFFERENT_PRODUCT: "The page shows a different product.",
     PriceCheckFailureReason.IMPLAUSIBLE: "The price we found looks wrong.",
@@ -180,6 +188,8 @@ def failure_message(reason: PriceCheckFailureReason) -> str:
 
 def _parse_error_reason(error: ParseError) -> PriceCheckFailureReason:
     detail = error.message
+    if ":gone" in detail:
+        return PriceCheckFailureReason.GONE
     if "challenge_page" in detail:
         return PriceCheckFailureReason.BLOCKED
     if "extraction_failed" in detail:
@@ -187,8 +197,10 @@ def _parse_error_reason(error: ParseError) -> PriceCheckFailureReason:
     return PriceCheckFailureReason.UNREACHABLE
 
 
-async def fetch_price_observation(url: str) -> PriceObservation:
+async def fetch_price_observation(url: str, patient: bool = False) -> PriceObservation:
     """Fetch a product page and read its price.
+
+    `patient` is for background checks: a slow page gets the time it needs.
 
     This is the only place that touches the network, so recording and
     identity logic can be tested without it.
@@ -197,7 +209,7 @@ async def fetch_price_observation(url: str) -> PriceObservation:
         PriceCheckFailed: with a short message and a reason.
     """
     try:
-        metadata, _method = await parse_url(url)
+        metadata, _method = await parse_url(url, patient=patient)
     except ParseError as e:
         reason = _parse_error_reason(e)
         raise PriceCheckFailed(
@@ -212,6 +224,15 @@ async def fetch_price_observation(url: str) -> PriceObservation:
         ) from e
 
     if metadata.price_cents is None:
+        # A discontinued product often redirects to the homepage or a listing.
+        if landed_elsewhere(url, metadata.final_url) and is_listing_url(
+            metadata.final_url
+        ):
+            raise PriceCheckFailed(
+                failure_message(PriceCheckFailureReason.LINK_MOVED),
+                PriceCheckFailureReason.LINK_MOVED,
+                technical=f"redirected to {metadata.final_url}",
+            )
         raise PriceCheckFailed(
             failure_message(PriceCheckFailureReason.NO_PRICE),
             PriceCheckFailureReason.NO_PRICE,
@@ -225,7 +246,9 @@ async def fetch_price_observation(url: str) -> PriceObservation:
     )
 
 
-async def observe_item_price(item: WishlistItem) -> PriceObservation:
+async def observe_item_price(
+    item: WishlistItem, patient: bool = False
+) -> PriceObservation:
     """Read the item's current price, refusing prices from the wrong page.
 
     A link that has rotted often still answers with HTTP 200 - the store
@@ -242,7 +265,7 @@ async def observe_item_price(item: WishlistItem) -> PriceObservation:
             PriceCheckFailureReason.NO_LINK,
         )
 
-    observation = await fetch_price_observation(item.product_url)
+    observation = await fetch_price_observation(item.product_url, patient)
     verdict = verify_identity(
         product_url=item.product_url,
         final_url=observation.final_url,
@@ -509,16 +532,20 @@ def record_check_failure(
 
     if item.price_check_failures >= MAX_CONSECUTIVE_FAILURES:
         was_eligible = is_eligible(item)
+        already_paused = item.price_tracking_paused_at is not None
         item.price_tracking_enabled = False
-        item.price_tracking_paused_at = now
+        item.price_tracking_paused_at = item.price_tracking_paused_at or now
         paused = True
-        if notify:
+        if notify and not already_paused:
             if reason in NEEDS_NEW_LINK:
                 title = "Check this link"
                 body = f"{item.title}: the link no longer opens that product."
             elif was_eligible:
                 title = "Price tracking paused"
-                body = f"We couldn't check {item.title} for a few days."
+                body = (
+                    f"We couldn't check {item.title} for a few days. "
+                    "We'll keep trying."
+                )
             else:
                 title = "Price tracking unavailable"
                 body = f"We couldn't find a price for {item.title}."
@@ -635,20 +662,32 @@ def get_items_due_for_check(
     Tracking is automatic: any wishlisted item with a product link is a
     candidate, whether or not we've ever managed to read a price from it -
     the check itself is what establishes eligibility. Items the owner
-    explicitly turned off, or that were auto-paused after repeated
-    failures, are excluded until the owner retries them.
+    explicitly turned off are excluded until the owner retries them.
+
+    Items paused after repeated failures are still retried, every few days,
+    because stores come back and sold-out products return. Only a link that
+    no longer opens the product waits for the owner.
     """
     now = now or _utcnow()
     cutoff = now - timedelta(hours=CHECK_INTERVAL_HOURS)
+    paused_cutoff = now - timedelta(days=PAUSED_RETRY_DAYS)
+    paused_at = col(WishlistItem.price_tracking_paused_at)
+    checked_at = col(WishlistItem.price_checked_at)
+    reason = col(WishlistItem.price_check_reason)
+    can_recover = reason.not_in([r.value for r in NEEDS_NEW_LINK])
     statement = (
         select(WishlistItem)
         .where(WishlistItem.status == WishlistItemStatus.WISHLISTED)
         .where(col(WishlistItem.product_url).isnot(None))
         .where(WishlistItem.price_tracking_disabled_by_user.is_(False))  # type: ignore[union-attr]
-        .where(col(WishlistItem.price_tracking_paused_at).is_(None))
         .where(
-            (col(WishlistItem.price_checked_at).is_(None))
-            | (col(WishlistItem.price_checked_at) < cutoff)
+            or_(
+                and_(
+                    paused_at.is_(None),
+                    or_(checked_at.is_(None), checked_at < cutoff),
+                ),
+                and_(paused_at.isnot(None), checked_at < paused_cutoff, can_recover),
+            )
         )
         .order_by(col(WishlistItem.price_checked_at).asc().nulls_first())
         .limit(limit)
@@ -785,7 +824,9 @@ async def check_item_price(
     previous_price = item.price_cents
 
     try:
-        observation = await observe_item_price(item)
+        observation = await observe_item_price(
+            item, patient=source == PricePointSource.SCHEDULED
+        )
         outcome = apply_price_observation(
             session, item, observation, source, now, notify=notify
         )

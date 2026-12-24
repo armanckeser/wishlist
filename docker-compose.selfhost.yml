@@ -15,6 +15,7 @@ services:
   app:
     image: ghcr.io/armanckeser/wishlist:${TAG:-latest}
     restart: unless-stopped
+    init: true # reaps finished health-check processes
     # Long syntax: Compose 5 `publish` rejects a short "${PORT}:8080" string.
     ports:
       - target: 8080

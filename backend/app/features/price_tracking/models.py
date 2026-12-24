@@ -21,6 +21,9 @@ MANUAL_CHECK_COOLDOWN_MINUTES = 10
 # Items are re-checked once they haven't been checked for this long.
 CHECK_INTERVAL_HOURS = 23
 
+# Paused items that may recover are retried this often.
+PAUSED_RETRY_DAYS = 3
+
 
 class PricePointSource(str, Enum):
     """How a price point was captured."""
@@ -39,6 +42,7 @@ class PriceCheckFailureReason(str, Enum):
     BLOCKED = "blocked"  # Store served a bot challenge
     UNREACHABLE = "unreachable"  # Network error / site down
     NO_PRICE = "no_price"  # Page loaded, no price on it (often sold out)
+    GONE = "gone"  # Store says the page no longer exists
     LINK_MOVED = "link_moved"  # Redirected to a listing or another page
     DIFFERENT_PRODUCT = "different_product"  # Page is about something else
     IMPLAUSIBLE = "implausible"  # Price too far from the known one to believe
@@ -87,6 +91,8 @@ class PriceTrackingPublic(SQLModel):
     # True when the owner explicitly turned tracking off for this item.
     disabled_by_user: bool = False
     last_checked_at: datetime | None = None
+    # When a check last read a price, so the UI can say how old the price is.
+    last_priced_at: datetime | None = None
     last_error: str | None = None
     # Machine-readable companion to `last_error`, so the UI can show a short
     # status and offer the right fix instead of printing a sentence.

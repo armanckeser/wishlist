@@ -334,7 +334,7 @@ export type PrepopulateResponse = {
 /**
  * Why a check could not be trusted. Drives the one-word UI status.
  */
-export type PriceCheckFailureReason = 'blocked' | 'unreachable' | 'no_price' | 'link_moved' | 'different_product' | 'implausible' | 'no_link';
+export type PriceCheckFailureReason = 'blocked' | 'unreachable' | 'no_price' | 'gone' | 'link_moved' | 'different_product' | 'implausible' | 'no_link';
 
 /**
  * Result of a single price check.
@@ -390,6 +390,7 @@ export type PriceTrackingPublic = {
     paused: boolean;
     disabled_by_user?: boolean;
     last_checked_at?: (string | null);
+    last_priced_at?: (string | null);
     last_error?: (string | null);
     last_error_reason?: (PriceCheckFailureReason | null);
     consecutive_failures?: number;

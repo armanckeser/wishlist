@@ -19,7 +19,7 @@ Run with: python -m app.scheduler_worker
 ```
 Container:
   ├─ Scheduler Process (scheduler_worker.py) - Runs background jobs
-  └─ FastAPI Workers (x4) - Handle HTTP requests only
+  └─ FastAPI (one process, or WEB_CONCURRENCY workers) - Handles HTTP requests only
 ```
 
 Only the dedicated scheduler process runs jobs. FastAPI workers don't start schedulers.

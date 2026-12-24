@@ -15,6 +15,7 @@ class FetchResult(NamedTuple):
 
     html: str
     final_url: str
+    status: int = 200
 
 
 class ProductMetadata(BaseModel):

@@ -6,6 +6,7 @@ from unittest.mock import patch
 import pytest
 from sqlmodel import Session, select
 
+from app.background.price_check import check_one_item
 from app.core.exceptions import ValidationError
 from app.features.notification.models import Notification, NotificationType
 from app.features.price_tracking.models import (
@@ -22,6 +23,7 @@ from app.features.price_tracking.service import (
     check_item_price,
     disable_tracking,
     enable_tracking,
+    fetch_price_observation,
     format_cents,
     get_items_due_for_check,
     get_price_history,
@@ -33,6 +35,8 @@ from app.features.price_tracking.service import (
     restart_tracking,
     summarize_history,
 )
+from app.features.url_parser.models import ProductMetadata
+from app.features.url_parser.service import ParseError
 from app.features.users.models import User
 from app.features.wishlist_item.models import (
     WishlistedItemPublic,
@@ -299,6 +303,16 @@ class TestFailures:
         ]
         assert notes[0].title == "Price tracking unavailable"
 
+    def test_failed_retries_do_not_notify_again(self, session: Session) -> None:
+        user = create_random_user(session)
+        item = make_item(session, user)
+
+        for _ in range(MAX_CONSECUTIVE_FAILURES + 2):
+            record_check_failure(session, item, "Couldn't reach the store.")
+        session.commit()
+
+        assert len(notifications_for(session, user)) == 1
+
     def test_fewer_failures_keep_tracking_on(self, session: Session) -> None:
         user = create_random_user(session)
         item = make_item(session, user)
@@ -346,8 +360,9 @@ class TestDueItems:
         disabled_by_user = make_item(session, user)
         disabled_by_user.price_checked_at = now - timedelta(days=2)
         disabled_by_user.price_tracking_disabled_by_user = True
-        # Auto-paused after repeated failures - excluded until retried.
+        # Auto-paused after repeated failures - not on the daily schedule.
         paused = make_item(session, user)
+        paused.price_check_reason = PriceCheckFailureReason.BLOCKED.value
         paused.price_checked_at = now - timedelta(days=2)
         paused.price_tracking_paused_at = now - timedelta(days=2)
         session.add_all(
@@ -362,6 +377,57 @@ class TestDueItems:
         assert purchased.id not in due_ids
         assert disabled_by_user.id not in due_ids
         assert paused.id not in due_ids
+
+    @pytest.mark.parametrize(
+        ("reason", "worked_before", "retried"),
+        [
+            (PriceCheckFailureReason.BLOCKED, True, True),
+            (PriceCheckFailureReason.NO_PRICE, True, True),
+            (PriceCheckFailureReason.BLOCKED, False, True),
+            (PriceCheckFailureReason.NO_PRICE, False, True),
+            (PriceCheckFailureReason.GONE, True, False),
+            (PriceCheckFailureReason.LINK_MOVED, True, False),
+        ],
+    )
+    def test_paused_items_are_retried_when_they_can_recover(
+        self,
+        session: Session,
+        reason: PriceCheckFailureReason,
+        worked_before: bool,
+        retried: bool,
+    ) -> None:
+        now = datetime.now(timezone.utc)
+        item = make_item(
+            session, create_random_user(session), price_from_url=worked_before
+        )
+        item.price_checked_at = now - timedelta(days=4)
+        item.price_tracking_paused_at = now - timedelta(days=60)
+        item.price_check_reason = reason.value
+        session.add(item)
+        session.commit()
+
+        due_ids = {i.id for i in get_items_due_for_check(session, now)}
+
+        assert (item.id in due_ids) is retried
+
+    async def test_scheduler_resumes_a_paused_item(self, session: Session) -> None:
+        item = make_item(session, create_random_user(session))
+        for _ in range(MAX_CONSECUTIVE_FAILURES):
+            record_check_failure(session, item, "The store blocked the check.")
+        session.commit()
+
+        with (
+            patch("app.background.price_check.engine", session.get_bind()),
+            patch(
+                "app.features.price_tracking.service.fetch_price_observation",
+                return_value=PriceObservation(10_000, "USD", title=PAGE_TITLE),
+            ),
+        ):
+            await check_one_item(item.id)
+
+        session.refresh(item)
+        assert item.price_tracking_enabled is True
+        assert item.price_tracking_paused_at is None
 
 
 class TestCheckItemPrice:
@@ -826,3 +892,68 @@ class TestRestart:
         updated = restart_tracking(session, item)
 
         assert updated.price_tracking_enabled is False
+
+
+class TestWhyACheckFailed:
+    """The status an owner sees has to match what the store actually said."""
+
+    @pytest.mark.parametrize(
+        ("attempts", "reason"),
+        [
+            ("httpx:challenge_page, curl_cffi:gone", PriceCheckFailureReason.GONE),
+            (
+                "httpx:challenge_page, flaresolverr:extraction_failed",
+                PriceCheckFailureReason.BLOCKED,
+            ),
+            ("httpx:no_response", PriceCheckFailureReason.UNREACHABLE),
+        ],
+    )
+    async def test_parse_failures(
+        self, attempts: str, reason: PriceCheckFailureReason
+    ) -> None:
+        with (
+            patch(
+                "app.features.price_tracking.service.parse_url",
+                side_effect=ParseError("https://shop.com/p/ring", attempts),
+            ),
+            pytest.raises(PriceCheckFailed) as failure,
+        ):
+            await fetch_price_observation("https://shop.com/p/ring")
+
+        assert failure.value.reason == reason
+
+    async def test_redirect_to_the_homepage_is_a_moved_link(self) -> None:
+        homepage = ProductMetadata(
+            title="Shop",
+            source_url="https://shop.com/p/ring",
+            final_url="https://shop.com/",
+        )
+        with (
+            patch(
+                "app.features.price_tracking.service.parse_url",
+                return_value=(homepage, "opengraph"),
+            ),
+            pytest.raises(PriceCheckFailed) as failure,
+        ):
+            await fetch_price_observation("https://shop.com/p/ring")
+
+        assert failure.value.reason == PriceCheckFailureReason.LINK_MOVED
+
+    @pytest.mark.parametrize(
+        ("source", "patient"),
+        [(PricePointSource.SCHEDULED, True), (PricePointSource.MANUAL, False)],
+    )
+    async def test_only_background_checks_wait_for_a_slow_page(
+        self, session: Session, source: PricePointSource, patient: bool
+    ) -> None:
+        item = make_item(session, create_random_user(session))
+        page = ProductMetadata(
+            title=PAGE_TITLE, price_cents=10_000, source_url=item.product_url or ""
+        )
+        with patch(
+            "app.features.price_tracking.service.parse_url",
+            return_value=(page, "json-ld"),
+        ) as parse:
+            await check_item_price(session, item, source)
+
+        assert parse.call_args.kwargs["patient"] is patient

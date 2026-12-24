@@ -98,7 +98,8 @@ const failingItem = wishlisted({
     original_price_cents: 9_500,
     lowest_price_cents: 9_500,
     consecutive_failures: 2,
-    last_error: "The store blocked the check.",
+    last_priced_at: daysAgo(5),
+    last_error: "This store doesn't allow price checks.",
     last_error_reason: "blocked",
   },
 })
@@ -181,6 +182,24 @@ export const PriceLooksWrong: Story = {
       </QueryClientProvider>
     ),
   ],
+}
+
+/** The store answers "not found": the item needs a new link. */
+export const ProductGone: Story = {
+  args: {
+    item: wishlisted({
+      priceTracking: {
+        enabled: false,
+        paused: true,
+        consecutive_failures: 3,
+        last_priced_at: daysAgo(45),
+        last_error: "The store no longer has this page.",
+        last_error_reason: "gone",
+        original_price_cents: 18_500,
+      },
+    }),
+  },
+  decorators: Paused.decorators,
 }
 
 /**

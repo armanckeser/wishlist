@@ -24,5 +24,5 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# Start the FastAPI server (foreground)
-exec fastapi run --workers 2 --port "${PORT:-8000}" app/main.py
+# Start the FastAPI server (foreground). One process; WEB_CONCURRENCY=2 or more adds workers.
+exec fastapi run --port "${PORT:-8000}" app/main.py

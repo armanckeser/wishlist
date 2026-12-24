@@ -54,8 +54,10 @@ Built with FastAPI backend and React frontend. Uses Docker Compose for local dev
   the price back to the added one; turning tracking off is a preference and
   changes no data.
 - Other guardrails: implausible prices are rejected, and after 3 consecutive failures
-  tracking pauses and the owner is notified to retry (same UI path whether the page was
-  never readable or stopped being readable). Owners can still turn tracking off per item
+  tracking pauses and the owner is notified once. A paused item is still retried every
+  `PAUSED_RETRY_DAYS` and resumes on the first good reading; only a link that no longer
+  opens the product (gone, moved, a different product) waits for the owner.
+  Owners can still turn tracking off per item
   (`price_tracking_disabled_by_user`), which the scheduler respects. The scheduler
   batches same-day checks by store domain so requests to one site stay serialized
   (avoiding scrape-burst patterns) while different stores run concurrently. Settings:
@@ -66,6 +68,10 @@ Sites use various anti-bot protections. Our fallback chain:
 1. **httpx** (standard) → Works for most sites (Mejuri, The Row)
 2. **curl_cffi** (TLS spoofing) → Bypasses Akamai fingerprinting (Sephora, Net-a-Porter)
 3. **FlareSolverr** (real browser) → Solves JavaScript challenges (some Net-a-Porter URLs)
+
+The browser is slow on a home server (20-60 seconds a page). Scheduled checks pass
+`patient=True`: 90 seconds, one page at a time. Someone waiting on a paste gets 30.
+A 404 or 410 means the product is gone; a 401, 403 or 429 means the store refused.
 
 Add sites to `SITES_REQUIRING_IMPERSONATION` in `url_parser/service.py` when curl_cffi is needed.
 

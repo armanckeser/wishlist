@@ -37,11 +37,17 @@ const textButtonClass =
 
 type StatusIcon = typeof Link2Off
 
-/** One or two words for the state, and the sentence that explains it. */
+/** A few words for the state, and the sentence that explains it. */
 const STATUS: Record<
   PriceCheckFailureReason,
   { label: string; hint: string; icon: StatusIcon; needsLink?: boolean }
 > = {
+  gone: {
+    icon: Link2Off,
+    label: "Product looks gone",
+    hint: "The store no longer has this page. Update the link to keep tracking.",
+    needsLink: true,
+  },
   link_moved: {
     icon: Link2Off,
     label: "Link moved",
@@ -56,13 +62,13 @@ const STATUS: Record<
   },
   blocked: {
     icon: ShieldAlert,
-    label: "Blocked",
-    hint: "The store is blocking price checks. We'll keep trying.",
+    label: "Store doesn't allow checks",
+    hint: "This store turned the check away. Edit the item to update the price yourself. We'll keep trying.",
   },
   unreachable: {
     icon: CloudOff,
     label: "Unreachable",
-    hint: "We couldn't load the page. The store may be down.",
+    hint: "We couldn't load the page. The store may be down. We'll keep trying.",
   },
   no_price: {
     icon: TriangleAlert,
@@ -179,7 +185,7 @@ export function PriceTrackingSection({
 
     return (
       <Section className={className}>
-        <SectionHeader detail={tracking?.paused ? "paused" : null} />
+        <SectionHeader detail={priceAgeText(tracking)} />
         {status && <Status status={status} onFixLink={onFixLink} />}
         <ActionRow>
           <ActionButton onClick={handleEnable} disabled={busy}>
@@ -207,7 +213,9 @@ export function PriceTrackingSection({
   return (
     <Section className={className}>
       <div className="flex items-center justify-between gap-3">
-        <SectionHeader detail={lastCheckedText(tracking)} />
+        <SectionHeader
+          detail={status ? priceAgeText(tracking) : lastCheckedText(tracking)}
+        />
         <button
           type="button"
           onClick={handleDisable}
@@ -461,6 +469,15 @@ function PriceStats({
       )}
     </div>
   )
+}
+
+/** How old the price on show is, once checks no longer refresh it. */
+function priceAgeText(
+  tracking: PriceTrackingPublic | null | undefined,
+): string | null {
+  if (tracking?.last_priced_at)
+    return `price from ${formatRelativeShort(tracking.last_priced_at)}`
+  return tracking?.paused ? "paused" : null
 }
 
 function lastCheckedText(

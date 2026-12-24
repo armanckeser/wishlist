@@ -52,11 +52,7 @@ async def check_one_item(item_id: uuid.UUID) -> PriceCheckOutcome | None:
     try:
         with Session(engine) as session:
             item = session.get(WishlistItem, item_id)
-            if (
-                item is None
-                or item.price_tracking_disabled_by_user
-                or item.price_tracking_paused_at is not None
-            ):
+            if item is None or item.price_tracking_disabled_by_user:
                 return None
             result = await check_item_price(
                 session, item, source=PricePointSource.SCHEDULED

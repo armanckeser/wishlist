@@ -1430,7 +1430,7 @@ export const PrepopulateResponseSchema = {
 
 export const PriceCheckFailureReasonSchema = {
     type: 'string',
-    enum: ['blocked', 'unreachable', 'no_price', 'link_moved', 'different_product', 'implausible', 'no_link'],
+    enum: ['blocked', 'unreachable', 'no_price', 'gone', 'link_moved', 'different_product', 'implausible', 'no_link'],
     title: 'PriceCheckFailureReason',
     description: 'Why a check could not be trusted. Drives the one-word UI status.'
 } as const;
@@ -1587,6 +1587,18 @@ export const PriceTrackingPublicSchema = {
                 }
             ],
             title: 'Last Checked At'
+        },
+        last_priced_at: {
+            anyOf: [
+                {
+                    type: 'string',
+                    format: 'date-time'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Last Priced At'
         },
         last_error: {
             anyOf: [

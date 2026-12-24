@@ -1,10 +1,10 @@
 """URL parsing service with unified fetch-and-extract pipeline."""
 
+import asyncio
 import ipaddress
 import logging
 import random
 import socket
-import time
 from collections.abc import Awaitable, Callable
 from functools import lru_cache
 from urllib.parse import parse_qs, urlencode, urljoin, urlparse, urlunparse
@@ -34,6 +34,17 @@ logger = logging.getLogger(__name__)
 # =============================================================================
 
 MIN_VALID_HTML_LENGTH = 5000
+
+# Seconds the real browser gets for one page. A store page takes 20-60 seconds on
+# a small home server: worth it for a nightly check, too long for someone waiting.
+BROWSER_TIMEOUT = 30.0
+PATIENT_BROWSER_TIMEOUT = 90.0
+
+# Background checks run many stores at once, but take turns with the browser.
+_browser_turn = asyncio.Lock()
+
+GONE_STATUSES = {404, 410}
+REFUSED_STATUSES = {401, 403, 429}
 
 DEFAULT_STRATEGIES: list[ExtractionStrategy] = [
     JsonLdStrategy(),
@@ -157,9 +168,9 @@ def _get_browser_headers(url: str) -> dict[str, str]:
     }
 
 
-def _random_delay(min_sec: float = 0.5, max_sec: float = 1.5) -> None:
+async def _random_delay(min_sec: float = 0.5, max_sec: float = 1.5) -> None:
     """Add a random delay to simulate human behavior."""
-    time.sleep(random.uniform(min_sec, max_sec))
+    await asyncio.sleep(random.uniform(min_sec, max_sec))
 
 
 def strip_tracking_params(url: str) -> str:
@@ -191,6 +202,7 @@ def _is_challenge_page(html: str) -> bool:
         "/s-BkvkIYqW/",
         "cf-mitigated",
         "_cf_chl_opt",
+        "validateCaptcha",  # Amazon's "Continue shopping" page
     ]
     if any(p in html for p in challenge_patterns):
         return True
@@ -247,7 +259,7 @@ def require_public_url(url: str) -> None:
 
 
 async def _check_request(request: httpx.Request) -> None:
-    require_public_url(str(request.url))
+    await asyncio.to_thread(require_public_url, str(request.url))
 
 
 def _curl_get(
@@ -294,15 +306,12 @@ async def _fetch_httpx(url: str, timeout: float) -> FetchResult | None:
             # Warmup: hit homepage first for cookies (quick timeout)
             try:
                 await client.get(homepage, timeout=warmup_timeout)
-                _random_delay(0.3, 0.8)
+                await _random_delay(0.3, 0.8)
             except (httpx.HTTPError, BlockedUrlError):
                 pass
 
             response = await client.get(url)
-            if response.status_code >= 400:
-                logger.debug(f"httpx got {response.status_code} for {url}")
-                return None
-            return FetchResult(response.text, str(response.url))
+            return FetchResult(response.text, str(response.url), response.status_code)
     except httpx.HTTPError as e:
         logger.debug(f"httpx failed for {url}: {e}")
         return None
@@ -323,15 +332,14 @@ async def _fetch_curl_cffi(url: str, timeout: float) -> FetchResult | None:
     try:
         # Only do warmup navigation once per domain per process lifetime
         if domain not in _warmed_up_domains:
-            _curl_get(session, homepage, timeout)
+            await asyncio.to_thread(_curl_get, session, homepage, timeout)
             _warmed_up_domains.add(domain)
-            _random_delay(0.5, 1.5)
+            await _random_delay(0.5, 1.5)
 
-        response = _curl_get(session, url, timeout)
-        if response.status_code >= 400:
-            logger.debug(f"curl_cffi got {response.status_code} for {url}")
-            return None
-        return FetchResult(response.text, str(response.url) or url)
+        response = await asyncio.to_thread(_curl_get, session, url, timeout)
+        return FetchResult(
+            response.text, str(response.url) or url, response.status_code
+        )
     except curl_requests.RequestsError as e:
         logger.debug(f"curl_cffi failed for {url}: {e}")
         return None
@@ -343,14 +351,21 @@ async def _fetch_flaresolverr(url: str, timeout: float) -> FetchResult | None:
         logger.debug("FlareSolverr not configured")
         return None
 
-    require_public_url(url)
-    payload = {"cmd": "request.get", "url": url, "maxTimeout": int(timeout * 1000)}
+    await asyncio.to_thread(require_public_url, url)
+    payload = {
+        "cmd": "request.get",
+        "url": url,
+        "maxTimeout": int(timeout * 1000),
+        "blockMedia": True,  # Byparr's name for it
+        "disableMedia": True,  # FlareSolverr's
+    }
 
     try:
-        response = httpx.post(
+        response = await asyncio.to_thread(
+            httpx.post,
             settings.FLARESOLVERR_URL,
             json=payload,
-            timeout=timeout + 10,
+            timeout=timeout + 30,  # starting the browser is not in maxTimeout
         )
         response.raise_for_status()
 
@@ -478,6 +493,8 @@ def _is_garbage_title(title: str | None, url: str) -> bool:
         "404",
         "error",
         "access denied",
+        "access blocked",
+        "page unavailable",
         "just a moment",  # Cloudflare
     ]
     title_lower = title.lower()
@@ -532,6 +549,7 @@ async def parse_url(
     url: str,
     strategies: list[ExtractionStrategy] | None = None,
     timeout: float = 15.0,
+    patient: bool = False,
 ) -> tuple[ProductMetadata, str]:
     """Parse product metadata from a URL.
 
@@ -543,6 +561,7 @@ async def parse_url(
         url: Product page URL to parse.
         strategies: Optional custom strategy list.
         timeout: Request timeout in seconds.
+        patient: Nobody is waiting, so give the real browser all the time it needs.
 
     Returns:
         Tuple of (metadata, extraction_method).
@@ -556,23 +575,55 @@ async def parse_url(
     clean_url = strip_tracking_params(url)
     fetch_methods = _get_fetch_methods(clean_url)
     attempted_methods: list[str] = []
+    without_price: tuple[ProductMetadata, str] | None = None
+    gone = False
 
     for fetch in fetch_methods:
+        if gone and fetch in (_fetch_flaresolverr, _fetch_google_cache):
+            break
+        if without_price and not patient and fetch is _fetch_flaresolverr:
+            break
         method_name = getattr(fetch, "__name__", "unknown").replace("_fetch_", "")
         logger.debug(f"Trying {method_name} for {clean_url}")
 
-        fetched = await fetch(clean_url, timeout)
-        if not fetched:
-            attempted_methods.append(f"{method_name}:no_response")
+        if fetch is not _fetch_flaresolverr:
+            fetched = await fetch(clean_url, timeout)
+        elif patient:
+            async with _browser_turn:
+                fetched = await fetch(clean_url, PATIENT_BROWSER_TIMEOUT)
+        else:
+            fetched = await fetch(clean_url, BROWSER_TIMEOUT)
+
+        if fetched and fetched.status in GONE_STATUSES:
+            gone = True
+            attempted_methods.append(f"{method_name}:gone")
             continue
 
-        if _is_challenge_page(fetched.html):
+        if fetched and (
+            fetched.status in REFUSED_STATUSES or _is_challenge_page(fetched.html)
+        ):
             attempted_methods.append(f"{method_name}:challenge_page")
             continue
 
-        metadata, extraction_method = _try_extract(fetched.html, clean_url, strategies)
+        if not fetched or fetched.status >= 400:
+            attempted_methods.append(f"{method_name}:no_response")
+            continue
+
+        # Judged against the page we landed on: a short link's own domain (a.co)
+        # says nothing about what a generic title looks like there (amazon.com).
+        metadata, extraction_method = _try_extract(
+            fetched.html, fetched.final_url or clean_url, strategies
+        )
         if metadata:
+            metadata.source_url = clean_url
             metadata.final_url = fetched.final_url
+            if metadata.price_cents is None:
+                attempted_methods.append(f"{method_name}:no_price")
+                without_price = without_price or (
+                    metadata,
+                    extraction_method or "unknown",
+                )
+                continue
             logger.info(f"Success: {method_name} + {extraction_method} for {clean_url}")
             return metadata, extraction_method or "unknown"
 
@@ -580,6 +631,9 @@ async def parse_url(
         logger.debug(
             f"{method_name} returned HTML but extraction failed for {clean_url}"
         )
+
+    if without_price:
+        return without_price
 
     raise ParseError(url, f"All fetch methods failed: {', '.join(attempted_methods)}")
 
@@ -593,7 +647,7 @@ async def fetch_url(url: str, timeout: float = 15.0) -> str:
     clean_url = strip_tracking_params(url)
     for fetch in _get_fetch_methods(clean_url):
         fetched = await fetch(clean_url, timeout)
-        if fetched and not _is_challenge_page(fetched.html):
+        if fetched and fetched.status < 400 and not _is_challenge_page(fetched.html):
             return fetched.html
     raise FetchError(url, message="All fetch methods failed")
 

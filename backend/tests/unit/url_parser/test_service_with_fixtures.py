@@ -28,6 +28,14 @@ from app.features.url_parser.strategies import (
 FIXTURES_DIR = Path(__file__).parent.parent.parent / "fixtures" / "html"
 
 
+# Trimmed from what amazon.com served a blocked server on 2026-12-24.
+AMAZON_BLOCK_PAGE = """<html><head><title dir="ltr">Amazon.com</title></head><body>
+<h4>Click the button below to continue shopping</h4>
+<form method="get" action="/errors_page/validateCaptcha" name="">
+<button type="submit" alt="Continue shopping">Continue shopping</button>
+</form></body></html>"""
+
+
 def load_fixture(name: str) -> str:
     """Load HTML fixture like loading up the Dreamatorium."""
     return (FIXTURES_DIR / name).read_text(encoding="utf-8")
@@ -385,6 +393,38 @@ class TestParseUrlWithFixtures:
 
         # Should use curl_cffi result, not challenge page
         assert result.title == "Diamond Bezel Necklace - London Blue Topaz"
+
+    @pytest.mark.asyncio
+    async def test_amazon_block_page_is_a_challenge(self) -> None:
+        """Amazon's "Continue shopping" page must not read as "no price"."""
+        page = served(AMAZON_BLOCK_PAGE, "https://www.amazon.com/dp/B0CPLR7FWX")
+
+        with patch(
+            "app.features.url_parser.service._get_fetch_methods",
+            return_value=[AsyncMock(return_value=page, __name__="_fetch_httpx")],
+        ):
+            with pytest.raises(ParseError, match="challenge_page"):
+                await parse_url("https://a.co/d/ap8K7tx")
+
+    @pytest.mark.asyncio
+    async def test_short_link_does_not_accept_the_store_name_as_title(self) -> None:
+        """A generic page behind a short link falls through to the next method."""
+        generic = served("<title>Amazon.com</title>", "https://www.amazon.com/dp/B0C")
+        product = served(
+            load_fixture("mejuri_product.html"), "https://www.amazon.com/dp/B0C"
+        )
+
+        with patch(
+            "app.features.url_parser.service._get_fetch_methods",
+            return_value=[
+                AsyncMock(return_value=generic, __name__="_fetch_httpx"),
+                AsyncMock(return_value=product, __name__="_fetch_curl_cffi"),
+            ],
+        ):
+            result, _ = await parse_url("https://a.co/d/ap8K7tx")
+
+        assert result.title == "Diamond Bezel Necklace - London Blue Topaz"
+        assert result.source_url == "https://a.co/d/ap8K7tx"
 
     @pytest.mark.asyncio
     async def test_strips_tracking_params(self) -> None:
