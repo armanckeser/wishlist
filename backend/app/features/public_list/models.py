@@ -9,6 +9,7 @@ class PublicListItem(SQLModel):
     id: uuid.UUID
     title: str
     price_cents: int
+    currency: str | None = None
     image_url: str | None
     product_url: str | None
 

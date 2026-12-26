@@ -12,6 +12,7 @@ from app.features.budget.models import CooloffSettingsPublic
 from app.features.category.models import CategoryPublic, ItemCategory
 from app.features.price_tracking.models import PriceTrackingPublic
 from app.features.tracking.models import DeliveryStatus, TrackingEventPublic
+from app.shared.currency import CurrencyCode
 
 if TYPE_CHECKING:
     from app.features.category.models import Category
@@ -34,6 +35,8 @@ class WishlistItemBase(SQLModel):
     title: str = Field(min_length=1, max_length=255)
     description: str | None = Field(default=None, max_length=1000)
     price_cents: int = Field(ge=0)
+    # The currency the shop states. Null when nobody said, and shown as "$".
+    currency: CurrencyCode | None = Field(default=None, max_length=3)
     image_url: str | None = Field(default=None, max_length=2048)
     product_url: str | None = Field(default=None, max_length=2048)
 
@@ -58,6 +61,7 @@ class WishlistItemUpdate(SQLModel):
     title: str | None = Field(default=None, min_length=1, max_length=255)
     description: str | None = Field(default=None, max_length=1000)
     price_cents: int | None = Field(default=None, ge=0)
+    currency: CurrencyCode | None = Field(default=None, max_length=3)
     image_url: str | None = Field(default=None, max_length=2048)
     product_url: str | None = Field(default=None, max_length=2048)
     category_ids: list[uuid.UUID] | None = Field(default=None)

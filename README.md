@@ -1,17 +1,22 @@
-**Tapping "buy" online doesn't feel like spending money.**
-Wishlist makes you wait: your allowance grows by the second, and nothing is ready to buy until it has cooled off.
+**Wishlist is a self-hosted price tracker and a wishlist you can share.**
+
+Paste a product link and Wishlist fills in the name, photo and price. Wishlist then checks the shop once a day, draws the price history, and tells you when the price changes. Make your list public, and friends can claim a gift without an account.
 
 <p align="center">
-  <img src="img/hero.gif" alt="The balance ticks up from $214.80; buying $165 sneakers that are still cooling off drops it to $49.80 and freezes it for 7 days" width="360" />
+  <img src="img/price-tracking.png" alt="A linen shirt added at $89, now $71: the price history shows the drop, 20% below the price on the day the shirt was added" width="370" />
 </p>
 
-Try Wishlist in your browser first: [the demo](https://getwishlist.armanckeser.com/demo/) runs on sample data, and nothing you do there is saved. Guides are at [getwishlist.armanckeser.com](https://getwishlist.armanckeser.com/).
+## Run Wishlist
+
+You need Docker Compose 2.34 or newer.
 
 ```bash
 docker compose -f oci://ghcr.io/armanckeser/wishlist-stack:latest up -d
 ```
 
-Then open `http://<server>:8080` and sign up. One container and settings: [deployment.md](deployment.md).
+Then open `http://<server>:8080` and sign up. Settings, a one-container image and security notes are in [deployment.md](deployment.md).
+
+To look first, try [the demo](https://getwishlist.armanckeser.com/demo/) in your browser. The demo runs on sample data and saves nothing. Guides are at [getwishlist.armanckeser.com](https://getwishlist.armanckeser.com/).
 
 <details>
 <summary>Install from your server's app store</summary>
@@ -26,26 +31,33 @@ Then open `http://<server>:8080` and sign up. One container and settings: [deplo
 | Runtipi | Settings → App Stores → Add App Store | `https://github.com/armanckeser/selfhost-apps` |
 | Portainer | Settings → App Templates → URL | `https://armanckeser.github.io/selfhost-apps/portainer/templates.json` |
 
-Unraid's Community Apps doesn't list it yet; [selfhost-apps](https://github.com/armanckeser/selfhost-apps#add-the-catalog-to-your-server) has the template to add by hand.
+Unraid's Community Apps doesn't list Wishlist yet; [selfhost-apps](https://github.com/armanckeser/selfhost-apps#add-the-catalog-to-your-server) has the template to add by hand.
 
 </details>
 
+## What Wishlist does
+
+- **Daily price checks.** Every saved item with a link is checked, and you get a notification when the price drops or goes up. Some shops block automatic checks; the item then says why the check failed.
+- **A public list.** Friends open your link and claim an item. The item then leaves the list, so two people don't claim the same gift.
+- **A monthly allowance.** Set an amount and your balance grows by the second. Each purchase comes off the balance.
+- **A wait before you buy.** Set a rule like "3 days for every $100". Buying an item too early stops your allowance growing for 7 days. You can change that number.
+
 <table>
   <tr>
-    <td width="50%"><img src="img/price-tracking.png" alt="Price tracking: an item added at $185 dropped to $168, then $149, shown as a step chart with a 19% drop" /></td>
+    <td width="50%"><img src="img/hero.gif" alt="The balance ticks up from $214.80; buying $165 sneakers that are still cooling off drops the balance to $49.80 and freezes the allowance for 7 days" /></td>
     <td width="50%"><img src="img/gift.png" alt="Gift This Item: a friend gifts a Pearl Necklace with an optional name, personal message and tracking link" /></td>
   </tr>
   <tr>
-    <td><sub><b>Price drops.</b> Every saved item is checked daily, and a drop sends a notification.</sub></td>
-    <td><sub><b>Gifts.</b> Friends open your list and gift an item, anonymously if they like.</sub></td>
+    <td><sub><b>Allowance.</b> Buying too early pauses the allowance.</sub></td>
+    <td><sub><b>Gifts.</b> Friends can add a name and a message. Signed-in friends can also add a tracking link.</sub></td>
   </tr>
 </table>
 
-- **See your money grow.** The balance ticks up live; purchases come straight off the top.
-- **Wait before you buy.** Set a rule like "3 days for every $100"; each item counts down.
-- **Pay for impulse.** Buying before an item is ready freezes your balance for 7 days.
-- **Paste a link.** Name, photo and price come from the URL, with daily price checks.
-- **Share it for gifts.** Make your list public, and friends who open the link can claim an item without signing up. You get a notification.
+## When to pick something else
+
+- [PriceBuddy](https://github.com/jez500/pricebuddy) compares one product across several shops, watches stock, and sends alerts by email, Telegram, Discord or ntfy. Wishlist follows one link per item.
+- [changedetection.io](https://github.com/dgtlmoon/changedetection.io) watches any web page for changes, and also tracks prices and restocks with graphs and alert thresholds.
+- [cmintey/wishlist](https://github.com/cmintey/wishlist) fits families who mainly want gift lists: separate groups, suggestions on each other's lists, and sign-in through your own identity provider.
 
 <details>
 <summary>Why this exists</summary>
@@ -56,7 +68,9 @@ spending concrete again.
 
 </details>
 
-If Wishlist is useful to you, starring the repo helps other people find it. More apps from the same author are on [GitHub](https://github.com/armanckeser).
+Wishlist was built with AI coding agents (Claude Code) and has a test suite that runs in CI.
+
+If Wishlist is useful to you, starring the repo helps other people find Wishlist. More apps from the same author are on [GitHub](https://github.com/armanckeser).
 
 Developing: [development.md](development.md). Self-hosting: [deployment.md](deployment.md).
 

@@ -23,6 +23,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { LoadingButton } from "@/components/ui/loading-button"
 import { Textarea } from "@/components/ui/textarea"
+import { currencySymbol } from "@/components/Wishlist/utils"
 import { useAddItemPrefillOptional } from "@/contexts/AddItemPrefillContext"
 import useCustomToast from "@/hooks/useCustomToast"
 import { isUsefulParseResult } from "@/utils/parseValidation"
@@ -42,6 +43,8 @@ export interface ItemFormValues {
   title: string
   description?: string
   price_cents: number
+  /** The currency the shop states; null shows as dollars */
+  currency: string | null
   image_url?: string
   product_url?: string
   category_ids: string[]
@@ -61,6 +64,7 @@ export interface ItemFormInitialValues {
   title: string
   description?: string | null
   price_cents: number
+  currency?: string | null
   image_url?: string | null
   product_url?: string | null
   category_ids?: string[]
@@ -240,6 +244,8 @@ export function ItemForm({
   // Price (in cents) the URL parser returned, if any. Compared against the
   // submitted price to decide whether automatic price tracking can start.
   const [parsedPriceCents, setParsedPriceCents] = useState<number | null>(null)
+  const [currency, setCurrency] = useState(initialValues?.currency ?? null)
+  const symbol = currencySymbol(currency)
 
   // Expanded state for the secondary field rows (Title/Price/Image/Notes).
   // Default collapsed; auto-expand a row if its field has a validation
@@ -348,6 +354,8 @@ export function ItemForm({
     formErrors.description,
   ])
 
+  const savedUrl = initialValues?.product_url
+  const savedCurrency = initialValues?.currency
   const applyParseResult = useCallback(
     (result: ParseUrlResponse, url: string, isAuto?: boolean) => {
       if (result.title) {
@@ -357,6 +365,9 @@ export function ItemForm({
         const priceStr = (result.price_cents / 100).toFixed(2)
         form.setValue("price", priceStr, { shouldValidate: true })
         setParsedPriceCents(result.price_cents)
+        // The same page without a currency this time hasn't changed currency.
+        const known = url === savedUrl ? savedCurrency : null
+        setCurrency(result.currency ?? known ?? null)
       } else {
         setParsedPriceCents(null)
       }
@@ -373,7 +384,7 @@ export function ItemForm({
       }
       return hasResult
     },
-    [form],
+    [form, savedUrl, savedCurrency],
   )
 
   // Determine if we're in edit mode (has existing item data) vs add mode
@@ -497,6 +508,7 @@ export function ItemForm({
     setParseSuccess(false)
     setAutoFilled(false)
     setParsedPriceCents(null)
+    setCurrency(null)
     // Cancel any in-flight parsing and clear context state
     prefillContext?.cancel()
   }, [form, prefillContext])
@@ -569,6 +581,7 @@ export function ItemForm({
       title: data.title,
       description: data.description || undefined,
       price_cents: priceCents,
+      currency,
       image_url: data.image_url || undefined,
       product_url: data.product_url || undefined,
       category_ids: data.category_ids,
@@ -830,7 +843,7 @@ export function ItemForm({
               <FieldRow
                 label="Price"
                 required={!trackingMode}
-                value={watchedPrice ? `$${watchedPrice}` : ""}
+                value={watchedPrice ? `${symbol}${watchedPrice}` : ""}
                 placeholder="Tap to add"
                 open={expandedRows.price}
                 onToggle={(open) =>
@@ -845,7 +858,7 @@ export function ItemForm({
                       <FormControl>
                         <div className="relative">
                           <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
-                            $
+                            {symbol}
                           </span>
                           <Input
                             placeholder="0.00"
@@ -855,7 +868,7 @@ export function ItemForm({
                             autoComplete="off"
                             enterKeyHint="done"
                             onKeyDown={submitOnEnter}
-                            className="pl-7"
+                            className={symbol.length > 1 ? "pl-14" : "pl-7"}
                             {...field}
                           />
                         </div>

@@ -55,7 +55,8 @@ function PublicListPage() {
             {data.owner_name}'s wishlist
           </h1>
           <p className="mb-6 text-sm text-muted-foreground">
-            Buying something from this list? Mark the item so nobody else buys the same thing.
+            Buying something from this list? Mark the item so nobody else buys
+            the same thing.
           </p>
           {data.items.length === 0 ? (
             <p className="text-muted-foreground">
@@ -92,7 +93,7 @@ function PublicListPage() {
                       </span>
                     )}
                     <span className="text-sm text-muted-foreground">
-                      {formatCentsToDisplay(item.price_cents)}
+                      {formatCentsToDisplay(item.price_cents, item.currency)}
                     </span>
                     <Button
                       size="sm"

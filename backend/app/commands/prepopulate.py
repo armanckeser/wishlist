@@ -27,6 +27,7 @@ from app.features.wishlist_item.service import (
     get_wishlist_items_for_user,
 )
 from app.features.wishlist_share.service import create_share, get_shares_with_user
+from app.shared.currency import format_cents
 
 prepopulate_app = typer.Typer(help="Prepopulate wishlist with test data")
 console = Console()
@@ -273,6 +274,7 @@ async def _prepopulate_with_session(
                     title=metadata.title,
                     description=metadata.description,
                     price_cents=metadata.price_cents or 0,
+                    currency=metadata.currency,
                     image_url=metadata.image_url,
                     product_url=metadata.source_url,
                 )
@@ -281,7 +283,7 @@ async def _prepopulate_with_session(
 
                 if verbose:
                     price_str = (
-                        f"${metadata.price_cents / 100:.2f}"
+                        format_cents(metadata.price_cents, metadata.currency)
                         if metadata.price_cents
                         else "no price"
                     )

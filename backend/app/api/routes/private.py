@@ -177,6 +177,7 @@ async def prepopulate_test_data(
                 title=metadata.title,
                 description=metadata.description,
                 price_cents=metadata.price_cents or 0,
+                currency=metadata.currency,
                 image_url=metadata.image_url,
                 product_url=metadata.source_url,
             )

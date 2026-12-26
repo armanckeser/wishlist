@@ -5,13 +5,14 @@ import { useResizeObserver } from "usehooks-ts"
 import type { PricePointPublic } from "@/client"
 import { cn } from "@/lib/utils"
 
-import { formatCents, formatShortDate } from "./format"
+import { formatMoney, formatShortDate } from "./format"
 
 export interface PriceHistoryChartProps {
   /** Observed prices, any order. The first is what the item was added at. */
   points: PricePointPublic[]
   /** The item's current price - extends the line to "today". */
   currentPriceCents: number
+  currency?: string | null
   /** Plot height in px (the container decides the width). */
   height?: number
   className?: string
@@ -45,6 +46,7 @@ const LABEL_WIDTH_PX = 60
 export function PriceHistoryChart({
   points,
   currentPriceCents,
+  currency,
   height = 150,
   className,
 }: PriceHistoryChartProps) {
@@ -188,7 +190,7 @@ export function PriceHistoryChart({
     >
       <svg
         role="img"
-        aria-label={`Price history: ${formatCents(first.priceCents)} when added, ${formatCents(currentPriceCents)} now. Use arrow keys to step through readings.`}
+        aria-label={`Price history: ${formatMoney(first.priceCents, currency)} when added, ${formatMoney(currentPriceCents, currency)} now. Use arrow keys to step through readings.`}
         width={width}
         height={height}
         className="block touch-none overflow-visible focus:outline-none focus-visible:ring-1 focus-visible:ring-ring/60 rounded-md"
@@ -255,7 +257,7 @@ export function PriceHistoryChart({
               textAnchor="start"
               className="fill-muted-foreground font-display text-xs font-light tabular-nums"
             >
-              {formatCents(first.priceCents)}
+              {formatMoney(first.priceCents, currency)}
             </text>
           </g>
         )}
@@ -269,9 +271,9 @@ export function PriceHistoryChart({
               x={last.x}
               y={last.y - 10}
               textAnchor="end"
-              className="fill-foreground font-display text-sm font-light tabular-nums"
+              className="fill-foreground stroke-background stroke-[6px] [paint-order:stroke] font-display text-sm font-light tabular-nums"
             >
-              {formatCents(currentPriceCents)}
+              {formatMoney(currentPriceCents, currency)}
             </text>
           )}
         </g>
@@ -305,7 +307,7 @@ export function PriceHistoryChart({
           style={{ left: tooltipLeft }}
         >
           <p className="font-display text-sm font-light tabular-nums text-foreground">
-            {formatCents(active.priceCents)}
+            {formatMoney(active.priceCents, currency)}
           </p>
           <p className="text-[10px] text-muted-foreground">
             {active.isNow ? "Today" : formatShortDate(active.time)}

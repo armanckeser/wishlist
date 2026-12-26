@@ -1,3 +1,4 @@
+import "./lib/plain-http"
 import {
   MutationCache,
   QueryCache,

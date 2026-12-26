@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils"
 
 import { useWishlistItem } from "../context"
-import { formatPrice } from "../utils"
+import { formatMoney } from "../utils"
 
 interface PriceProps {
   className?: string
@@ -50,7 +50,7 @@ export function Price({ className, size = "md" }: PriceProps) {
             sizeClasses,
           )}
         >
-          ${formatPrice(trackedOriginal)}
+          {formatMoney(trackedOriginal, item.currency)}
         </span>
         <span
           className={cn(
@@ -58,7 +58,7 @@ export function Price({ className, size = "md" }: PriceProps) {
             sizeClasses,
           )}
         >
-          ${formatPrice(item.price_cents)}
+          {formatMoney(item.price_cents, item.currency)}
         </span>
       </span>
     )
@@ -66,12 +66,20 @@ export function Price({ className, size = "md" }: PriceProps) {
 
   // No actual price recorded, or same as list price - show original
   if (actualPricePaid == null || actualPricePaid === item.price_cents) {
-    return <span className={baseClasses}>${formatPrice(item.price_cents)}</span>
+    return (
+      <span className={baseClasses}>
+        {formatMoney(item.price_cents, item.currency)}
+      </span>
+    )
   }
 
   // Paid more than list price - just show what was paid (don't remind of overpay)
   if (actualPricePaid > item.price_cents) {
-    return <span className={baseClasses}>${formatPrice(actualPricePaid)}</span>
+    return (
+      <span className={baseClasses}>
+        {formatMoney(actualPricePaid, item.currency)}
+      </span>
+    )
   }
 
   // Paid less than list price - show original struck through + paid price
@@ -83,7 +91,7 @@ export function Price({ className, size = "md" }: PriceProps) {
           sizeClasses,
         )}
       >
-        ${formatPrice(item.price_cents)}
+        {formatMoney(item.price_cents, item.currency)}
       </span>
       <span
         className={cn(
@@ -91,7 +99,7 @@ export function Price({ className, size = "md" }: PriceProps) {
           sizeClasses,
         )}
       >
-        ${formatPrice(actualPricePaid)}
+        {formatMoney(actualPricePaid, item.currency)}
       </span>
     </span>
   )

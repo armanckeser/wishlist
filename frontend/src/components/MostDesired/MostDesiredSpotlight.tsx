@@ -1,7 +1,11 @@
 import { motion } from "motion/react"
 import { useCallback, useState } from "react"
 
-import { formatPrice, formatTimeUntilReady } from "@/components/Wishlist/utils"
+import {
+  formatMoney,
+  formatPrice,
+  formatTimeUntilReady,
+} from "@/components/Wishlist/utils"
 import { useBudgetInfo } from "@/contexts/BudgetInfoContext"
 import { useCooloff } from "@/contexts/CooloffContext"
 import { useMostDesired } from "@/contexts/MostDesiredContext"
@@ -74,6 +78,7 @@ export function MostDesiredSpotlight({ onClick }: MostDesiredSpotlightProps) {
         <VesselView
           title={mostDesiredItem.title}
           price={price}
+          currency={mostDesiredItem.currency}
           progressPercent={progressPercent}
           daysUntilReady={daysUntilReady}
           onTitleClick={onClick}
@@ -84,6 +89,7 @@ export function MostDesiredSpotlight({ onClick }: MostDesiredSpotlightProps) {
           title={mostDesiredItem.title}
           currentBudget={currentBudget}
           price={price}
+          currency={mostDesiredItem.currency}
           progressPercent={progressPercent}
           daysUntilReady={daysUntilReady}
           isReady={isReady}
@@ -102,6 +108,7 @@ export function MostDesiredSpotlight({ onClick }: MostDesiredSpotlightProps) {
 export interface VesselViewProps {
   title: string
   price: number
+  currency?: string | null
   progressPercent: number
   daysUntilReady: number
   onTitleClick?: () => void
@@ -111,12 +118,13 @@ export interface VesselViewProps {
 export function VesselView({
   title,
   price,
+  currency,
   progressPercent,
   daysUntilReady,
   onTitleClick,
   onToggleView,
 }: VesselViewProps) {
-  const priceDisplay = `$${formatPrice(price)}`
+  const priceDisplay = formatMoney(price, currency)
 
   return (
     <div className="relative flex flex-col items-center py-6">
@@ -177,6 +185,7 @@ export interface NeedleViewProps {
   title: string
   currentBudget: number
   price: number
+  currency?: string | null
   progressPercent: number
   daysUntilReady: number
   isReady: boolean
@@ -188,6 +197,7 @@ export function NeedleView({
   title,
   currentBudget,
   price,
+  currency,
   progressPercent,
   daysUntilReady,
   isReady,
@@ -276,7 +286,7 @@ export function NeedleView({
             className="font-display text-sm tabular-nums"
             style={{ color: isReady ? GOLD.mid : undefined }}
           >
-            ${formatPrice(price)}
+            {formatMoney(price, currency)}
           </span>
         </div>
       </button>

@@ -14,6 +14,7 @@ export type ArchivedItemPublic = {
     title: string;
     description?: (string | null);
     price_cents: number;
+    currency?: (string | null);
     image_url?: (string | null);
     product_url?: (string | null);
     id: string;
@@ -210,6 +211,7 @@ export type GiftedItemPublic = {
     title: string;
     description?: (string | null);
     price_cents: number;
+    currency?: (string | null);
     image_url?: (string | null);
     product_url?: (string | null);
     id: string;
@@ -421,6 +423,7 @@ export type PublicListItem = {
     id: string;
     title: string;
     price_cents: number;
+    currency?: (string | null);
     image_url: (string | null);
     product_url: (string | null);
 };
@@ -432,6 +435,7 @@ export type PurchasedItemPublic = {
     title: string;
     description?: (string | null);
     price_cents: number;
+    currency?: (string | null);
     image_url?: (string | null);
     product_url?: (string | null);
     id: string;
@@ -506,6 +510,7 @@ export type TrackedItemPublic = {
     title: string;
     description?: (string | null);
     price_cents: number;
+    currency?: (string | null);
     image_url?: (string | null);
     product_url?: (string | null);
     id: string;
@@ -732,6 +737,7 @@ export type WishlistedItemPublic = {
     title: string;
     description?: (string | null);
     price_cents: number;
+    currency?: (string | null);
     image_url?: (string | null);
     product_url?: (string | null);
     id: string;
@@ -751,6 +757,7 @@ export type WishlistItemCreate = {
     title: string;
     description?: (string | null);
     price_cents: number;
+    currency?: (string | null);
     image_url?: (string | null);
     product_url?: (string | null);
     category_ids?: Array<(string)>;
@@ -775,6 +782,7 @@ export type WishlistItemUpdate = {
     title?: (string | null);
     description?: (string | null);
     price_cents?: (number | null);
+    currency?: (string | null);
     image_url?: (string | null);
     product_url?: (string | null);
     category_ids?: (Array<(string)> | null);

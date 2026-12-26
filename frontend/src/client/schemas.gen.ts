@@ -42,6 +42,19 @@ export const ArchivedItemPublicSchema = {
             minimum: 0,
             title: 'Price Cents'
         },
+        currency: {
+            anyOf: [
+                {
+                    type: 'string',
+                    maxLength: 3,
+                    pattern: '^[A-Z]{3}$'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Currency'
+        },
         image_url: {
             anyOf: [
                 {
@@ -899,6 +912,19 @@ export const GiftedItemPublicSchema = {
             type: 'integer',
             minimum: 0,
             title: 'Price Cents'
+        },
+        currency: {
+            anyOf: [
+                {
+                    type: 'string',
+                    maxLength: 3,
+                    pattern: '^[A-Z]{3}$'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Currency'
         },
         image_url: {
             anyOf: [
@@ -1768,6 +1794,17 @@ export const PublicListItemSchema = {
             type: 'integer',
             title: 'Price Cents'
         },
+        currency: {
+            anyOf: [
+                {
+                    type: 'string'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Currency'
+        },
         image_url: {
             anyOf: [
                 {
@@ -1876,6 +1913,19 @@ export const PurchasedItemPublicSchema = {
             type: 'integer',
             minimum: 0,
             title: 'Price Cents'
+        },
+        currency: {
+            anyOf: [
+                {
+                    type: 'string',
+                    maxLength: 3,
+                    pattern: '^[A-Z]{3}$'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Currency'
         },
         image_url: {
             anyOf: [
@@ -2157,6 +2207,19 @@ export const TrackedItemPublicSchema = {
             type: 'integer',
             minimum: 0,
             title: 'Price Cents'
+        },
+        currency: {
+            anyOf: [
+                {
+                    type: 'string',
+                    maxLength: 3,
+                    pattern: '^[A-Z]{3}$'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Currency'
         },
         image_url: {
             anyOf: [
@@ -3096,6 +3159,19 @@ export const WishlistItemCreateSchema = {
             minimum: 0,
             title: 'Price Cents'
         },
+        currency: {
+            anyOf: [
+                {
+                    type: 'string',
+                    maxLength: 3,
+                    pattern: '^[A-Z]{3}$'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Currency'
+        },
         image_url: {
             anyOf: [
                 {
@@ -3214,6 +3290,19 @@ export const WishlistItemUpdateSchema = {
                 }
             ],
             title: 'Price Cents'
+        },
+        currency: {
+            anyOf: [
+                {
+                    type: 'string',
+                    maxLength: 3,
+                    pattern: '^[A-Z]{3}$'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Currency'
         },
         image_url: {
             anyOf: [
@@ -3473,6 +3562,19 @@ export const WishlistedItemPublicSchema = {
             type: 'integer',
             minimum: 0,
             title: 'Price Cents'
+        },
+        currency: {
+            anyOf: [
+                {
+                    type: 'string',
+                    maxLength: 3,
+                    pattern: '^[A-Z]{3}$'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Currency'
         },
         image_url: {
             anyOf: [

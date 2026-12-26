@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import useCustomToast from "@/hooks/useCustomToast"
 import type { WishlistItemPublic } from "@/types"
-import { formatPrice } from "../../utils"
+import { currencySymbol, formatMoney } from "../../utils"
 
 interface BoughtDialogProps {
   item: WishlistItemPublic
@@ -48,6 +48,7 @@ export function BoughtDialog({
     (item.price_cents / 100).toFixed(2),
   )
   const { showErrorToast } = useCustomToast()
+  const symbol = currencySymbol(item.currency)
 
   // Parse tracking number or URL
   const parseTrackingInput = useCallback(
@@ -130,7 +131,7 @@ export function BoughtDialog({
           <DialogDescription>
             Confirm purchase of{" "}
             <span className="font-medium text-foreground">{item.title}</span>{" "}
-            for ${formatPrice(item.price_cents)}.
+            for {formatMoney(item.price_cents, item.currency)}.
           </DialogDescription>
         </DialogHeader>
 
@@ -146,7 +147,7 @@ export function BoughtDialog({
               <Label htmlFor="actual-price">Actual price paid (optional)</Label>
               <div className="relative">
                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
-                  $
+                  {symbol}
                 </span>
                 <Input
                   id="actual-price"
@@ -161,7 +162,7 @@ export function BoughtDialog({
                   value={actualPrice}
                   onChange={(event) => setActualPrice(event.target.value)}
                   placeholder={(item.price_cents / 100).toFixed(2)}
-                  className="pl-7"
+                  className={symbol.length > 1 ? "pl-14" : "pl-7"}
                 />
               </div>
               <p className="text-xs text-muted-foreground">

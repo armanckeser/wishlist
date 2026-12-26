@@ -7,9 +7,14 @@ on:
     branches: [main]
   pull_request:
 
+# A newer push to a pull request stops the run it replaces.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   test-docker-compose:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v6
       - run: cp .env.example .env
@@ -24,7 +29,7 @@ jobs:
 
   # The self-host stack: the single image, started with nothing configured.
   test-selfhost-stack:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v6
       - run: docker build -t ghcr.io/armanckeser/wishlist:latest .

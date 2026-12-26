@@ -17,6 +17,7 @@ from app.features.wishlist_item.service import (
     get_wishlist_items_for_user,
     mark_as_gifted,
 )
+from app.shared.currency import format_cents
 
 gift_app = typer.Typer(help="Gift items from wishlists")
 console = Console()
@@ -24,20 +25,15 @@ console = Console()
 PAGE_SIZE = 10
 
 
-def format_price(cents: int) -> str:
-    """Format cents as dollar string."""
-    return f"${cents / 100:.2f}"
-
-
 def display_items_page(
-    items: list[tuple[int, str, str, int, str]],
+    items: list[tuple[int, str, str, str, str]],
     page: int,
     total_pages: int,
 ) -> None:
     """Display a page of items in a table.
 
     Args:
-        items: List of (index, id, title, price_cents, status) tuples
+        items: List of (index, id, title, price, status) tuples
         page: Current page number (0-indexed)
         total_pages: Total number of pages
     """
@@ -47,7 +43,7 @@ def display_items_page(
     table.add_column("Price", style="green", justify="right")
     table.add_column("Status", style="yellow")
 
-    for idx, _item_id, title, price_cents, status in items:
+    for idx, _item_id, title, price, status in items:
         status_display = status
         if status == "wishlisted":
             status_display = "[green]wishlisted[/green]"
@@ -61,7 +57,7 @@ def display_items_page(
         table.add_row(
             str(idx),
             title[:50] + "..." if len(title) > 50 else title,
-            format_price(price_cents),
+            price,
             status_display,
         )
 
@@ -119,8 +115,14 @@ def send(
             raise typer.Exit(code=0)
 
         # Prepare items with indices
-        indexed_items: list[tuple[int, str, str, int, str]] = [
-            (i + 1, str(item.id), item.title, item.price_cents, item.status.value)
+        indexed_items: list[tuple[int, str, str, str, str]] = [
+            (
+                i + 1,
+                str(item.id),
+                item.title,
+                format_cents(item.price_cents, item.currency),
+                item.status.value,
+            )
             for i, item in enumerate(all_items)
         ]
 
@@ -183,14 +185,14 @@ def send(
 
                 # Found valid item
                 selected = indexed_items[item_num - 1]
-                _, item_id, title, price_cents, _ = selected
+                _, item_id, title, price, _ = selected
                 break
             else:
                 console.print("[red]Invalid input[/red]")
                 continue
 
         # Confirm selection
-        console.print(f"\n[bold]Selected:[/bold] {title} ({format_price(price_cents)})")
+        console.print(f"\n[bold]Selected:[/bold] {title} ({price})")
 
         if not Confirm.ask("Proceed with gifting?", default=True):
             console.print("[dim]Cancelled.[/dim]")
@@ -296,7 +298,7 @@ def list_items(
             table.add_row(
                 str(i),
                 item.title[:40] + "..." if len(item.title) > 40 else item.title,
-                format_price(item.price_cents),
+                format_cents(item.price_cents, item.currency),
                 status_display,
                 gifter_name,
             )

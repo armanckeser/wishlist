@@ -12,7 +12,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import type { WishlistItemPublic } from "@/types"
-import { formatPrice } from "../../utils"
+import { formatMoney } from "../../utils"
 
 interface GiftDialogProps {
   item: WishlistItemPublic
@@ -69,8 +69,9 @@ export function GiftDialog({
           <DialogTitle>Gift This Item</DialogTitle>
           <DialogDescription>
             You're gifting{" "}
-            <span className="font-medium text-foreground">{item.title}</span> ($
-            {formatPrice(item.price_cents)}) to the wishlist owner.
+            <span className="font-medium text-foreground">{item.title}</span> (
+            {formatMoney(item.price_cents, item.currency)}) to the wishlist
+            owner.
           </DialogDescription>
         </DialogHeader>
 

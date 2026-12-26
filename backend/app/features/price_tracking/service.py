@@ -12,7 +12,6 @@ and identity logic can be tested without touching the web.
 """
 
 import logging
-import uuid
 from datetime import datetime, timedelta, timezone
 from typing import NamedTuple
 
@@ -42,6 +41,7 @@ from app.features.price_tracking.verification import (
 )
 from app.features.url_parser.service import ParseError, parse_url
 from app.features.wishlist_item.models import WishlistItem, WishlistItemStatus
+from app.shared.currency import format_cents
 
 logger = logging.getLogger(__name__)
 
@@ -106,13 +106,6 @@ def _aware(dt: datetime | None) -> datetime | None:
     if dt is not None and dt.tzinfo is None:
         return dt.replace(tzinfo=timezone.utc)
     return dt
-
-
-def format_cents(cents: int) -> str:
-    """Format cents as a compact dollar string ($120 or $119.99)."""
-    if cents % 100 == 0:
-        return f"${cents // 100:,}"
-    return f"${cents / 100:,.2f}"
 
 
 def is_price_plausible(new_price_cents: int, reference_price_cents: int) -> bool:
@@ -289,7 +282,6 @@ def _add_point(
     session: Session,
     item: WishlistItem,
     price_cents: int,
-    currency: str | None,
     source: PricePointSource,
     now: datetime,
 ) -> None:
@@ -298,7 +290,7 @@ def _add_point(
             item_id=item.id,
             recorded_at=now,
             price_cents=price_cents,
-            currency=currency,
+            currency=item.currency,
             source=source,
             verified=True,
         )
@@ -375,9 +367,7 @@ def seed_tracking(
         if item.lowest_price_cents is None
         else min(item.lowest_price_cents, price_cents)
     )
-    _add_point(
-        session, item, price_cents, observation.currency, PricePointSource.INITIAL, now
-    )
+    _add_point(session, item, price_cents, PricePointSource.INITIAL, now)
     session.add(item)
 
 
@@ -408,6 +398,71 @@ def reset_tracking(session: Session, item: WishlistItem) -> None:
     session.add(item)
 
 
+def start_price_series(
+    session: Session, item: WishlistItem, price_cents: int, currency: str | None
+) -> None:
+    """Take a price that can't be compared with the ones before it (no commit).
+
+    Readings in another currency stay on record but leave the graph and the
+    summary, so the difference between two currencies never shows as a drop.
+    """
+    item.currency = currency
+    item.price_cents = price_cents
+    points = get_price_points(session, item)
+    item.original_price_cents = points[0].price_cents if points else price_cents
+    refresh_summary(session, item)
+
+
+def _settle_currency(
+    session: Session, item: WishlistItem, observation: PriceObservation
+) -> None:
+    """Line the item up with the currency the shop states (no commit).
+
+    An item without a currency was priced before currencies were read. Its
+    number may be in any currency, and may be a misread "1.299,00".
+
+    Raises:
+        PriceCheckFailed: if a changed price could be in another currency.
+    """
+    price_cents, stated = observation.price_cents, observation.currency
+    old_price = item.price_cents
+    if price_cents <= 0 or stated == item.currency:
+        return
+    if stated is None:
+        if item.currency == "USD" or price_cents == old_price:
+            return
+        raise PriceCheckFailed(
+            "The page doesn't say which currency the price is in.",
+            PriceCheckFailureReason.IMPLAUSIBLE,
+            technical=f"price without a currency, expected {item.currency}",
+        )
+
+    if item.currency is None:
+        points = get_price_points(session, item)
+        labels = [p.currency for p in points if p.currency]
+        # Without a label the price was shown as dollars.
+        label = labels[-1] if labels else "USD"
+        references = [old_price, item.original_price_cents or old_price]
+        believable = all(is_price_plausible(price_cents, r) for r in references)
+        if stated == "USD" == label or (
+            believable and (label == stated or price_cents == old_price)
+        ):
+            for point in points:
+                if point.currency in (None, label):
+                    point.currency = stated
+                    session.add(point)
+            item.currency = stated
+            return
+        if label == stated:
+            # Same currency, impossible change: the old readings were misread.
+            # Without a label they stay on record and off the graph.
+            for point in points:
+                point.currency = None
+                session.add(point)
+
+    start_price_series(session, item, price_cents, stated)
+
+
 def apply_price_observation(
     session: Session,
     item: WishlistItem,
@@ -425,13 +480,14 @@ def apply_price_observation(
         PriceCheckFailed: if the price fails the plausibility guardrail.
     """
     now = now or _utcnow()
+    _settle_currency(session, item, observation)
     old_price = item.price_cents
     price_cents = observation.price_cents
 
     if not is_price_plausible(price_cents, old_price):
         raise PriceCheckFailed(
-            f"{format_cents(price_cents)} is too far from {format_cents(old_price)} "
-            "to trust.",
+            f"{format_cents(price_cents, item.currency)} is too far from "
+            f"{format_cents(old_price, item.currency)} to trust.",
             PriceCheckFailureReason.IMPLAUSIBLE,
             technical=f"implausible price {price_cents} vs {old_price}",
         )
@@ -451,7 +507,7 @@ def apply_price_observation(
         item.price_tracking_paused_at = None
     if item.original_price_cents is None:
         item.original_price_cents = old_price
-    _add_point(session, item, price_cents, observation.currency, source, now)
+    _add_point(session, item, price_cents, source, now)
 
     outcome = PriceCheckOutcome.UNCHANGED
     if price_cents != old_price:
@@ -500,7 +556,7 @@ def refresh_summary(session: Session, item: WishlistItem) -> None:
         original_price_cents=item.original_price_cents,
         points=[
             (_aware(p.recorded_at) or _utcnow(), p.price_cents)
-            for p in get_price_points(session, item.id)
+            for p in get_price_points(session, item)
         ],
         current_price_cents=item.price_cents,
     )
@@ -587,8 +643,9 @@ def _notify_price_change(
         ),
         title="Price drop" if dropped else "Price went up",
         message=(
-            f"{item.title} {direction} to {format_cents(new_price)} "
-            f"(was {format_cents(old_price)}, {'-' if dropped else '+'}{pct}%)"
+            f"{item.title} {direction} to {format_cents(new_price, item.currency)} "
+            f"(was {format_cents(old_price, item.currency)}, "
+            f"{'-' if dropped else '+'}{pct}%)"
         ),
         payload={
             "item_id": str(item.id),
@@ -605,12 +662,15 @@ def _notify_price_change(
 # =============================================================================
 
 
-def get_price_points(session: Session, item_id: uuid.UUID) -> list[PricePoint]:
+def get_price_points(session: Session, item: WishlistItem) -> list[PricePoint]:
+    """The item's readings in its own currency, oldest first."""
     statement = (
         select(PricePoint)
-        .where(PricePoint.item_id == item_id)
+        .where(PricePoint.item_id == item.id)
         .order_by(col(PricePoint.recorded_at).asc())
     )
+    if item.currency is not None:
+        statement = statement.where(PricePoint.currency == item.currency)
     return list(session.exec(statement).all())
 
 
@@ -626,7 +686,7 @@ def get_price_history(session: Session, item: WishlistItem) -> PriceHistoryPubli
         PricePointPublic(
             recorded_at=p.recorded_at, price_cents=p.price_cents, source=p.source
         )
-        for p in get_price_points(session, item.id)
+        for p in get_price_points(session, item)
     ]
 
     added_at = _aware(item.added_at)
@@ -728,12 +788,16 @@ async def enable_tracking(session: Session, item: WishlistItem) -> WishlistItem:
 
     price_cents = observation.price_cents
     now = _utcnow()
+    try:
+        _settle_currency(session, item, observation)
+    except PriceCheckFailed as e:
+        raise ValidationError(e.message)
     if item.price_verified_at is None or item.original_price_cents is None:
         # First time we see a price for this page - it becomes the baseline.
         if not is_price_plausible(price_cents, item.price_cents):
             raise ValidationError(
-                f"{format_cents(price_cents)} is too far from this item's price "
-                "to trust. Check the link points at the exact product."
+                f"{format_cents(price_cents, item.currency)} is too far from this "
+                "item's price to trust. Check the link points at the exact product."
             )
         if price_cents != item.price_cents:
             item.previous_price_cents = item.price_cents
@@ -822,6 +886,7 @@ async def check_item_price(
     """
     now = _utcnow()
     previous_price = item.price_cents
+    previous_currency = item.currency
 
     try:
         observation = await observe_item_price(
@@ -854,18 +919,15 @@ async def check_item_price(
     session.commit()
     session.refresh(item)
 
+    price = format_cents(item.price_cents, item.currency)
+    previous = format_cents(previous_price, item.currency)
     if outcome == PriceCheckOutcome.UNCHANGED:
-        message = f"Still {format_cents(item.price_cents)}"
+        same = item.currency == previous_currency or item.price_cents == previous_price
+        message = f"{'Still' if same else 'Now'} {price}"
     elif outcome == PriceCheckOutcome.DROPPED:
-        message = (
-            f"Dropped to {format_cents(item.price_cents)} "
-            f"from {format_cents(previous_price)}"
-        )
+        message = f"Dropped to {price} from {previous}"
     else:
-        message = (
-            f"Up to {format_cents(item.price_cents)} "
-            f"from {format_cents(previous_price)}"
-        )
+        message = f"Up to {price} from {previous}"
 
     return PriceCheckResultPublic(
         outcome=outcome,

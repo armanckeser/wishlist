@@ -24,7 +24,6 @@ from app.features.price_tracking.service import (
     disable_tracking,
     enable_tracking,
     fetch_price_observation,
-    format_cents,
     get_items_due_for_check,
     get_price_history,
     get_price_points,
@@ -50,6 +49,7 @@ from app.features.wishlist_item.service import (
     update_wishlist_item,
     wishlist_item_to_public,
 )
+from app.shared.currency import format_cents
 from tests.utils.user import create_random_user
 
 URL = "https://example.com/products/troy-and-abed-mug"
@@ -87,6 +87,8 @@ class TestHelpers:
         assert format_cents(12000) == "$120"
         assert format_cents(11999) == "$119.99"
         assert format_cents(123456700) == "$1,234,567"
+        assert format_cents(6800, "EUR") == "€68"
+        assert format_cents(129950, "SEK") == "SEK 1,299.50"
 
     def test_plausibility_guardrail(self) -> None:
         assert is_price_plausible(9000, 10000)
@@ -146,7 +148,7 @@ class TestCreateGuardrail:
 
         assert updated.price_tracking_enabled is False
         assert updated.price_verified_at is None
-        assert [p.price_cents for p in get_price_points(session, updated.id)] == []
+        assert [p.price_cents for p in get_price_points(session, updated)] == []
         # What it was added at belongs to the item, not to the old link, so
         # the graph still starts where the item started.
         assert updated.original_price_cents == 10_000
@@ -785,7 +787,7 @@ class TestSummaryIsDerived:
         session.commit()
 
         assert item.lowest_price_cents == 10_000
-        assert [p.price_cents for p in get_price_points(session, item.id)] == [
+        assert [p.price_cents for p in get_price_points(session, item)] == [
             10_000,
             10_000,
         ]
@@ -813,7 +815,7 @@ class TestHealingUnverifiedHistory:
         )
         session.commit()
 
-        prices = [p.price_cents for p in get_price_points(session, item.id)]
+        prices = [p.price_cents for p in get_price_points(session, item)]
         assert 4_200 not in prices
         assert prices[-1] == 9_000
         assert item.lowest_price_cents == 9_000
@@ -831,7 +833,7 @@ class TestHealingUnverifiedHistory:
         )
         session.commit()
 
-        assert [p.price_cents for p in get_price_points(session, item.id)] == [
+        assert [p.price_cents for p in get_price_points(session, item)] == [
             10_000,
             9_500,
             9_000,
@@ -857,7 +859,7 @@ class TestRestart:
         assert updated.lowest_price_cents == 10_000
         assert updated.previous_price_cents is None
         assert updated.price_changed_at is None
-        assert get_price_points(session, updated.id) == []
+        assert get_price_points(session, updated) == []
         # Still watched - this is a repair, not a preference.
         assert updated.price_tracking_enabled is True
 

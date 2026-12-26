@@ -1,44 +1,63 @@
 """Extraction strategies for different structured data formats."""
 
 import re
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 
 import extruct
 
 from app.features.url_parser.models import ProductMetadata
+from app.shared.currency import currency_from_symbol, normalize_currency
+
+# "1 299,00" and "1'299.00" group with spaces or apostrophes; otherwise a
+# number is digits with dots and commas in it.
+_NUMBER = re.compile(r"\d{1,3}(?:[\s'’]\d{3})+(?:[.,]\d+)?(?!\d)|\d[\d.,]*")
+
+# Currencies with thousandths, where "1.250" is one and a quarter.
+_THREE_DECIMALS = {"BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND"}
+
+
+def _to_plain_number(number: str, currency: str | None) -> str:
+    """Rewrite "1.299,00", "1,299.00" or "1 299,00" as "1299.00".
+
+    With both separators present, the last one is the decimal mark. With only
+    one kind, exactly three digits after it means thousands ("1.299"), unless
+    more than three digits or a 0 come before it, or the currency has three
+    decimals.
+    """
+    number = re.sub(r"[\s'’]", "", number).rstrip(".,")
+    separators = re.findall(r"[.,]", number)
+    if not separators:
+        return number
+    whole, _, fraction = number.rpartition(separators[-1])
+    repeated = separators.count(separators[-1]) > 1
+    grouped = (
+        len(set(separators)) == 1
+        and len(fraction) == 3
+        and len(re.split(r"[.,]", whole)[0]) <= 3
+        and whole != "0"
+        and currency not in _THREE_DECIMALS
+    )
+    whole = re.sub(r"[.,]", "", whole)
+    return whole + fraction if repeated or grouped else f"{whole}.{fraction}"
 
 
 def parse_price_to_cents(
     price_str: str | None, currency: str | None = None
 ) -> tuple[int | None, str | None]:
-    """Parse a price string to cents and currency.
+    """Parse a price string to cents and a three-letter currency code.
 
-    Handles formats like:
-    - "68.00"
-    - "$68.00"
-    - "68"
-    - "1,299.99"
+    Reads both "1,299.99" and "1.299,99". The currency is the one the page
+    states, or failing that the one its symbol names.
 
     Returns:
         Tuple of (price_cents, currency_code).
     """
-    if not price_str:
-        return None, currency
-
-    # Remove currency symbols and whitespace
-    cleaned = re.sub(r"[£€¥$\s,]", "", str(price_str))
-
-    # Extract numeric part
-    match = re.search(r"(\d+(?:\.\d{1,2})?)", cleaned)
+    text = str(price_str or "")
+    code = normalize_currency(currency) or currency_from_symbol(text)
+    match = _NUMBER.search(text)
     if not match:
-        return None, currency
-
-    try:
-        price_decimal = Decimal(match.group(1))
-        price_cents = int(price_decimal * 100)
-        return price_cents, currency
-    except InvalidOperation:
-        return None, currency
+        return None, code
+    return int(Decimal(_to_plain_number(match.group(), code)) * 100), code
 
 
 class JsonLdStrategy:
@@ -507,7 +526,7 @@ class EmbeddedJsonStrategy:
 
     def extract(self, html: str, base_url: str) -> ProductMetadata | None:
         """Extract price from embedded JSON patterns."""
-        price_cents = self._extract_price(html)
+        price_cents, currency = self._extract_price(html)
 
         if price_cents is None:
             return None
@@ -518,41 +537,40 @@ class EmbeddedJsonStrategy:
             description=None,
             image_url=None,
             price_cents=price_cents,
-            currency="USD",  # Assume USD for US e-commerce sites
+            currency=currency,
             source_url=base_url,
         )
 
-    def _extract_price(self, html: str) -> int | None:
-        """Extract price from various embedded JSON patterns."""
-        # Pattern 1: sellingPrice.amount (Net-a-Porter style, in cents)
-        match = re.search(r'"sellingPrice"\s*:\s*\{[^}]*"amount"\s*:\s*(\d+)', html)
-        if match:
-            return int(match.group(1))
-
-        # Pattern 2: fullPrice.amount
-        match = re.search(r'"fullPrice"\s*:\s*\{[^}]*"amount"\s*:\s*(\d+)', html)
-        if match:
-            return int(match.group(1))
+    def _extract_price(self, html: str) -> tuple[int | None, str | None]:
+        """Extract price and stated currency from embedded JSON patterns."""
+        # sellingPrice.amount (Net-a-Porter style, in cents), then fullPrice.amount
+        for key in ("sellingPrice", "fullPrice"):
+            match = re.search(
+                rf'"{key}"\s*:\s*(\{{[^}}]*"amount"\s*:\s*(\d+)[^}}]*)', html
+            )
+            if match:
+                stated = re.search(r'"currency"\s*:\s*"([^"]+)"', match.group(1))
+                return int(match.group(2)), normalize_currency(
+                    stated.group(1) if stated else None
+                )
 
         # Pattern 3: price as cents directly
         match = re.search(r'"priceCents"\s*:\s*(\d+)', html)
         if match:
-            return int(match.group(1))
+            return int(match.group(1)), None
 
         # Pattern 4: price as decimal string (convert to cents)
-        match = re.search(r'"price"\s*:\s*"?(\d+\.?\d*)"?', html)
+        match = re.search(r'"price"\s*:\s*(?:"(\d[^"]*)"|(\d+\.?\d*))', html)
         if match:
-            try:
-                price = float(match.group(1))
-                # If price looks like cents (>1000 for items over $10), use as is
-                # Otherwise convert from dollars
-                if price > 1000:
-                    return int(price)
-                return int(price * 100)
-            except ValueError:
-                pass
+            text = match.group(1) or match.group(2)
+            if not re.fullmatch(r"\d+(?:\.\d{0,2})?", text):
+                return parse_price_to_cents(text)
+            price = float(text)
+            # If price looks like cents (>1000 for items over $10), use as is
+            # Otherwise convert from dollars
+            return int(price if price > 1000 else price * 100), None
 
-        return None
+        return None, None
 
 
 class HtmlFallbackStrategy:
@@ -573,7 +591,7 @@ class HtmlFallbackStrategy:
     def extract(self, html: str, base_url: str) -> ProductMetadata | None:
         """Extract from basic HTML elements."""
         title = self._extract_title(html)
-        price_cents = self._extract_price(html)
+        price_cents, currency = self._extract_price(html)
 
         # Only return if we have at least title or price
         if not title and price_cents is None:
@@ -584,7 +602,7 @@ class HtmlFallbackStrategy:
             description=self._extract_description(html),
             image_url=self._extract_image(html),
             price_cents=price_cents,
-            currency="USD",  # Assume USD for US sites
+            currency=currency,
             source_url=base_url,
         )
 
@@ -627,13 +645,16 @@ class HtmlFallbackStrategy:
             return desc if desc else None
         return None
 
-    def _extract_price(self, html: str) -> int | None:
-        """Extract price from common embedded patterns."""
+    def _extract_price(self, html: str) -> tuple[int | None, str | None]:
+        """Extract price and stated currency from common embedded patterns."""
         # Pattern 1: priceAmount (Amazon)
-        match = re.search(r'priceAmount["\':]+\s*([0-9.]+)', html)
+        match = re.search(
+            r'priceAmount["\':]+\s*([0-9.]+)(?:,"currencySymbol":"([^"]*)")?', html
+        )
         if match:
             try:
-                return int(float(match.group(1)) * 100)
+                currency = normalize_currency(match.group(2))
+                return int(float(match.group(1)) * 100), currency
             except ValueError:
                 pass
 
@@ -641,11 +662,11 @@ class HtmlFallbackStrategy:
         match = re.search(r'data-price=["\']([0-9.]+)["\']', html)
         if match:
             try:
-                return int(float(match.group(1)) * 100)
+                return int(float(match.group(1)) * 100), None
             except ValueError:
                 pass
 
-        return None
+        return None, None
 
     def _extract_image(self, html: str) -> str | None:
         """Extract main product image from common patterns."""

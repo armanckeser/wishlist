@@ -1,7 +1,7 @@
 # Contributing to Wishlist
 
 The backend is FastAPI with SQLModel and the frontend is React with TanStack Router. The
-project started from the FastAPI full-stack template, so [development.md](development.md)
+project started from the FastAPI full-stack template ([notice](THIRD_PARTY_NOTICES.md)), so [development.md](development.md)
 and [deployment.md](deployment.md) cover the stack, the `.env` file, and deployment in
 detail.
 

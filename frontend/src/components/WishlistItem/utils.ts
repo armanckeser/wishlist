@@ -4,8 +4,9 @@
  */
 
 export {
+  currencySymbol,
   extractBrandFromUrl,
-  formatPrice,
+  formatMoney,
   formatRelativeTime,
   formatTimeUntilReady,
 } from "@/components/Wishlist/utils"

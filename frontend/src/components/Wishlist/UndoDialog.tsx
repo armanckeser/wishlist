@@ -18,6 +18,7 @@ import useCustomToast from "@/hooks/useCustomToast"
 import { cn } from "@/lib/utils"
 import type { WishlistItemPublic } from "@/types"
 import { handleError } from "@/utils"
+import { currencySymbol } from "./utils"
 
 const UNDO_REASONS = [
   { label: "Returned the item", value: "Returned the item" },
@@ -130,6 +131,7 @@ export function UndoDialog({ item, open, onOpenChange }: UndoDialogProps) {
 
   if (!item) return null
 
+  const symbol = currencySymbol(item.currency)
   const title = isGifted ? "Undo gift" : "Undo purchase"
   const description = isGifted
     ? `Move "${item.title}" back from gifted status?`
@@ -186,7 +188,7 @@ export function UndoDialog({ item, open, onOpenChange }: UndoDialogProps) {
               <Label htmlFor="refund-amount">Refund to budget</Label>
               <div className="relative">
                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
-                  $
+                  {symbol}
                 </span>
                 <Input
                   id="refund-amount"
@@ -200,13 +202,13 @@ export function UndoDialog({ item, open, onOpenChange }: UndoDialogProps) {
                   enterKeyHint="done"
                   value={refundValue}
                   onChange={(e) => setRefundValue(e.target.value)}
-                  className="pl-7"
+                  className={symbol.length > 1 ? "pl-14" : "pl-7"}
                   placeholder="0.00"
                 />
               </div>
               <p className="text-xs text-muted-foreground">
-                Original price: ${formatCents(item.price_cents)}. Enter 0 for no
-                refund.
+                Original price: {symbol}
+                {formatCents(item.price_cents)}. Enter 0 for no refund.
               </p>
             </div>
 

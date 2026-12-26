@@ -127,6 +127,28 @@ export function formatPrice(cents: number): string {
 }
 
 /**
+ * Format cents with the item's currency: "$68", "€68", "SEK 1,299".
+ * An item without a currency shows as dollars.
+ */
+export function formatMoney(
+  cents: number,
+  currency: string | null | undefined,
+): string {
+  if (!currency) return `$${formatPrice(cents)}`
+  return (cents / 100).toLocaleString("en-US", {
+    style: "currency",
+    currency,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  })
+}
+
+/** What goes in front of an amount: "$", "€", "SEK". */
+export function currencySymbol(currency: string | null | undefined): string {
+  return formatMoney(0, currency).replace(/[\d\s]/g, "")
+}
+
+/**
  * Extract brand name from product URL.
  * "https://www.mejuri.com/products/ring" → "Mejuri"
  * "https://net-a-porter.com/product/123" → "Net-a-Porter"

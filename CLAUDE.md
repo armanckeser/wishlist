@@ -53,6 +53,12 @@ Built with FastAPI backend and React frontend. Uses Docker Compose for local dev
   `restart_tracking` ("Start over"), which forgets every reading and takes
   the price back to the added one; turning tracking off is a preference and
   changes no data.
+- Currency (`shared/currency.py`): `price_cents` is hundredths of the main unit in
+  every currency (¥1,299 is 129900). An item's `currency` is what the shop states;
+  null means nobody said, and shows as "$". There is no conversion, and the budget
+  is one plain number. A currency change is never a price change: `_settle_currency`
+  starts a new series, and readings in the old currency stay stored but off the
+  graph, the summary and the notifications.
 - Other guardrails: implausible prices are rejected, and after 3 consecutive failures
   tracking pauses and the owner is notified once. A paused item is still retried every
   `PAUSED_RETRY_DAYS` and resumes on the first good reading; only a link that no longer

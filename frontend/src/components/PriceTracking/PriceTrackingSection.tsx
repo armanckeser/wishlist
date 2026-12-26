@@ -18,7 +18,7 @@ import { Hint } from "@/components/Common/Hint"
 import { getApiErrorMessage, usePriceTracking } from "@/hooks/usePriceTracking"
 import { cn } from "@/lib/utils"
 
-import { formatCents, formatRelativeShort } from "./format"
+import { formatMoney, formatRelativeShort } from "./format"
 import { PriceChangeChip } from "./PriceChangeChip"
 import { PriceHistoryChart } from "./PriceHistoryChart"
 
@@ -198,7 +198,7 @@ export function PriceTrackingSection({
           </ActionButton>
           {canRestart && (
             <RestartButton
-              addedPriceCents={addedPrice}
+              addedPrice={formatMoney(addedPrice, item.currency)}
               onRestart={handleRestart}
               disabled={busy}
             />
@@ -243,10 +243,15 @@ export function PriceTrackingSection({
         <PriceHistoryChart
           points={history.data?.points ?? []}
           currentPriceCents={item.price_cents}
+          currency={item.currency}
         />
       )}
 
-      <PriceStats tracking={tracking} currentPriceCents={item.price_cents} />
+      <PriceStats
+        tracking={tracking}
+        currentPriceCents={item.price_cents}
+        currency={item.currency}
+      />
 
       {status && !notice && <Status status={status} onFixLink={onFixLink} />}
       {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
@@ -262,7 +267,7 @@ export function PriceTrackingSection({
         </ActionButton>
         {canRestart && (
           <RestartButton
-            addedPriceCents={addedPrice}
+            addedPrice={formatMoney(addedPrice, item.currency)}
             onRestart={handleRestart}
             disabled={busy}
           />
@@ -347,11 +352,11 @@ function Status({
  * data, while this throws readings away, so it asks first.
  */
 function RestartButton({
-  addedPriceCents,
+  addedPrice,
   onRestart,
   disabled,
 }: {
-  addedPriceCents: number
+  addedPrice: string
   onRestart: () => void
   disabled?: boolean
 }) {
@@ -376,8 +381,8 @@ function RestartButton({
         {armed ? "Sure?" : "Start over"}
       </button>
       <Hint label="What starting over does">
-        Clears the history and resets the price to{" "}
-        {formatCents(addedPriceCents)}, what it was when added.
+        Clears the history and resets the price to {addedPrice}, what it was
+        when added.
       </Hint>
     </span>
   )
@@ -437,9 +442,11 @@ function Notice({
 function PriceStats({
   tracking,
   currentPriceCents,
+  currency,
 }: {
   tracking: PriceTrackingPublic | null | undefined
   currentPriceCents: number
+  currency: string | null | undefined
 }) {
   if (!tracking) return null
   const original = tracking.original_price_cents
@@ -451,7 +458,7 @@ function PriceStats({
         <span className="inline-flex items-baseline gap-1.5">
           Added{" "}
           <span className="tabular-nums text-foreground">
-            {formatCents(original)}
+            {formatMoney(original, currency)}
           </span>
           <PriceChangeChip
             tracking={tracking}
@@ -463,7 +470,7 @@ function PriceStats({
         <span>
           Lowest{" "}
           <span className="tabular-nums text-foreground">
-            {formatCents(lowest)}
+            {formatMoney(lowest, currency)}
           </span>
         </span>
       )}

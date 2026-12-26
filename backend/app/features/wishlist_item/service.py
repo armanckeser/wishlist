@@ -15,6 +15,7 @@ from app.features.price_tracking.service import (
     PriceObservation,
     reset_tracking,
     seed_tracking,
+    start_price_series,
     tracking_to_public,
 )
 from app.features.tracking.models import (
@@ -183,6 +184,7 @@ def wishlist_item_to_public(
             title=item.title,
             description=item.description,
             price_cents=item.price_cents,
+            currency=item.currency,
             image_url=item.image_url,
             product_url=item.product_url,
             added_at=item.added_at,
@@ -210,6 +212,7 @@ def wishlist_item_to_public(
             title=item.title,
             description=item.description,
             price_cents=item.price_cents,
+            currency=item.currency,
             image_url=item.image_url,
             product_url=item.product_url,
             added_at=item.added_at,
@@ -238,6 +241,7 @@ def wishlist_item_to_public(
             title=item.title,
             description=item.description,
             price_cents=item.price_cents,
+            currency=item.currency,
             image_url=item.image_url,
             product_url=item.product_url,
             added_at=item.added_at,
@@ -254,6 +258,7 @@ def wishlist_item_to_public(
             title=item.title,
             description=item.description,
             price_cents=item.price_cents,
+            currency=item.currency,
             image_url=item.image_url,
             product_url=item.product_url,
             added_at=item.added_at,
@@ -275,6 +280,7 @@ def wishlist_item_to_public(
         title=item.title,
         description=item.description,
         price_cents=item.price_cents,
+        currency=item.currency,
         image_url=item.image_url,
         product_url=item.product_url,
         added_at=item.added_at,
@@ -503,7 +509,10 @@ def update_wishlist_item(
     if new_url != item.product_url:
         reset_tracking(session, item)
 
+    old_currency = item.currency
     item.sqlmodel_update(update_dict)
+    if item.currency != old_currency:
+        start_price_series(session, item, item.price_cents, item.currency)
 
     if item_update.category_ids is not None:
         item.categories.clear()

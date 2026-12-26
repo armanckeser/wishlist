@@ -77,8 +77,23 @@ class TestParsePriceToCents:
             ("£99.99", 9999),
             ("€149.00", 14900),
             ("¥1500", 150000),
+            ("68,00 €", 6800),
+            ("1.299,00 €", 129900),
+            ("1 299,00", 129900),
+            ("1\u202f299,00\xa0€", 129900),
+            ("1'299.00", 129900),
+            ("CHF 1’299.-", 129900),
+            ("1.299", 129900),
+            ("1,299", 129900),
+            ("1.234.567", 123456700),
+            ("1,29,999.00", 12999900),
+            ("¥12,800", 1280000),
+            ("1299.000", 129900),
+            ("0,999", 99),
+            ("89,9", 8990),
+            ("49.0000", 4900),
+            ("68,00 € 129,00 €", 6800),
         ],
-        ids=["pounds", "euros", "yen"],
     )
     def test_currency_symbol_stripping(
         self, price_str: str, expected_cents: int
@@ -390,3 +405,53 @@ class TestHtmlFallbackStrategy:
         # May be None if no price and title too short
         if result:
             assert result.title == expected
+
+
+class TestStatedCurrency:
+    """The currency comes from the page, never from a guess."""
+
+    @pytest.mark.parametrize(
+        ("price_str", "stated", "expected"),
+        [
+            ("68,00 €", None, "EUR"),
+            ("£68", None, "GBP"),
+            ("68.00", "eur", "EUR"),
+            ("68.00", "€", "EUR"),
+            ("$68", None, None),
+            ("68.00", "not a code", None),
+        ],
+    )
+    def test_code(self, price_str: str, stated: str | None, expected: str) -> None:
+        assert parse_price_to_cents(price_str, stated)[1] == expected
+
+    def test_three_decimal_currency(self) -> None:
+        assert parse_price_to_cents("1.250", "KWD") == (125, "KWD")
+
+    @pytest.mark.parametrize(
+        ("html", "expected"),
+        [
+            ('{"priceAmount":68.00,"currencySymbol":"€"}', (6800, "EUR")),
+            ('{"priceAmount":68.00,"currencySymbol":"$"}', (6800, None)),
+        ],
+    )
+    def test_amazon(self, html: str, expected: tuple[int, str | None]) -> None:
+        result = HtmlFallbackStrategy().extract(html, "https://shop.example/p")
+        assert result is not None
+        assert (result.price_cents, result.currency) == expected
+
+    @pytest.mark.parametrize(
+        ("html", "expected"),
+        [
+            ('{"price":"1.299,00 €"}', (129900, "EUR")),
+            ('{"price":"68,00"}', (6800, None)),
+            ('{"price":68.5}', (6850, None)),
+            (
+                '{"sellingPrice":{"amount":6800,"currency":"GBP"}}',
+                (6800, "GBP"),
+            ),
+        ],
+    )
+    def test_embedded_json(self, html: str, expected: tuple[int, str | None]) -> None:
+        result = EmbeddedJsonStrategy().extract(html, "https://shop.example/p")
+        assert result is not None
+        assert (result.price_cents, result.currency) == expected

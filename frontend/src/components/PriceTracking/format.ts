@@ -5,19 +5,7 @@
  * reads as "$120" on the card and "$119.99" on the graph.
  */
 
-import { formatPrice } from "@/components/Wishlist/utils"
-
-/** "$120" - or "$12k" when compact (axis labels). */
-export function formatCents(
-  cents: number,
-  { compact = false }: { compact?: boolean } = {},
-): string {
-  if (compact && Math.abs(cents) >= 1_000_000) {
-    const thousands = cents / 100_000
-    return `$${thousands.toLocaleString("en-US", { maximumFractionDigits: 1 })}k`
-  }
-  return `$${formatPrice(cents)}`
-}
+export { formatMoney } from "@/components/Wishlist/utils"
 
 /** "Sep 3" or "Sep 3, 2025" when not this year. */
 export function formatShortDate(input: number | string | Date): string {

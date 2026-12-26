@@ -23,11 +23,14 @@ export function calculateCurrentCents(budget: BudgetPublic): number {
 /**
  * Formats cents to a display string (e.g., 123456 -> "$1,234.56").
  */
-export function formatCentsToDisplay(cents: number): string {
+export function formatCentsToDisplay(
+  cents: number,
+  currency?: string | null,
+): string {
   const dollars = cents / 100
   return dollars.toLocaleString("en-US", {
     style: "currency",
-    currency: "USD",
+    currency: currency ?? "USD",
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })
